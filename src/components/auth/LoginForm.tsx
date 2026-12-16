@@ -2,11 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, LogIn } from "lucide-react";
 import { toast } from "sonner";
 
+import { cn } from "@/lib/utils";
+import { authClient } from "@/lib/auth-client";
 import { loginSchema, type LoginValues } from "@/lib/validations/auth";
 import PasswordField from "./PasswordField";
 import { TextField } from "@/components/ui/text-field";
@@ -35,6 +38,7 @@ function GoogleIcon() {
 }
 
 export default function LoginForm() {
+  const router = useRouter();
   const [status, setStatus] = useState<{ type: "success" | "error"; text: string } | null>(
     null,
   );
@@ -53,16 +57,30 @@ export default function LoginForm() {
 
   const onSubmit = async (values: LoginValues) => {
     setStatus(null);
-    // UI-only mock submit — replace with real auth call later.
-    await new Promise((resolve) => setTimeout(resolve, 800));
+
+    const { error } = await authClient.signIn.email({
+      email: values.email,
+      password: values.password,
+    });
+
+    if (error) {
+      const message =
+        error.message || "Invalid email or password. Please try again.";
+      setStatus({ type: "error", text: message });
+      toast.error("Login failed", { description: message });
+      return;
+    }
+
     setStatus({
       type: "success",
-      text: `Welcome back! Login for ${values.email} is ready to connect once auth is wired up.`,
+      text: `Welcome back! You are logged in as ${values.email}.`,
     });
-    toast.success("Login submitted", {
-      description: "UI demo only — no account was signed in.",
+    toast.success("Login successful", {
+      description: "Welcome back to BecheDaw.",
     });
     reset();
+    router.push("/");
+    router.refresh();
   };
 
   const handleGoogle = () => {
@@ -76,7 +94,12 @@ export default function LoginForm() {
       {status ? (
         <div
           role="status"
-          className="rounded-xl border border-[#16A34A]/25 bg-[#16A34A]/5 px-3.5 py-3 text-xs leading-relaxed font-medium text-[#15803D]"
+          className={cn(
+            "rounded-xl border px-3.5 py-3 text-xs leading-relaxed font-medium",
+            status.type === "success"
+              ? "border-[#16A34A]/25 bg-[#16A34A]/5 text-[#15803D]"
+              : "border-red-300 bg-red-50 text-red-700",
+          )}
         >
           {status.text}
         </div>

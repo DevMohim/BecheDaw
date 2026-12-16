@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Menu, Recycle, Search } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Loader2, LogOut, Menu, Recycle, Search } from "lucide-react";
+import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
+import { authClient, useSession } from "@/lib/auth-client";
 import {
   Sheet,
   SheetClose,
@@ -14,6 +16,13 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import UserMenu from "./UserMenu";
+import UserAvatar from "./UserAvatar";
+import {
+  getRoleLinks,
+  roleBadgeClass,
+  roleLabel,
+} from "./user-menu-config";
 
 const navLinks = [
   { label: "Home", href: "/" },
@@ -84,7 +93,31 @@ function SearchForm({
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const { data: session, isPending } = useSession();
+  const user = session?.user ?? null;
+  const roleLinks = user ? getRoleLinks(user.role) : [];
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    const { error } = await authClient.signOut();
+    if (error) {
+      toast.error("Logout failed", {
+        description: error.message || "Please try again.",
+      });
+      setLoggingOut(false);
+      return;
+    }
+    setMobileOpen(false);
+    toast.success("Logged out", {
+      description: "You have been signed out successfully.",
+    });
+    router.push("/");
+    router.refresh();
+  };
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[#E2E8F0] bg-white/90 shadow-sm backdrop-blur-md supports-backdrop-filter:bg-white/80">
@@ -95,7 +128,7 @@ export default function Navbar() {
         <Brand />
 
         {/* Desktop links */}
-        <ul className="hidden shrink-0 items-center gap-0 lg:flex lg:ml-18 ">
+        <ul className="hidden shrink-0 items-center gap-0 lg:ml-18 lg:flex">
           {navLinks.map((link) => {
             const active = isActivePath(pathname, link.href);
             return (
@@ -106,7 +139,7 @@ export default function Navbar() {
                   className={cn(
                     "relative rounded-xl px-1.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/40 xl:px-2.5 xl:text-sm",
                     active
-                      ? "text-[#16A34A] after:absolute after:inset-x-1.5 after:-bottom-px xl:after:inset-x-2.5 after:h-0.5 after:rounded-full after:bg-[#16A34A]"
+                      ? "text-[#16A34A] after:absolute after:inset-x-1.5 after:-bottom-px after:h-0.5 after:rounded-full after:bg-[#16A34A] xl:after:inset-x-2.5"
                       : "text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A]",
                   )}
                 >
@@ -125,18 +158,32 @@ export default function Navbar() {
 
         {/* Desktop actions */}
         <div className="hidden shrink-0 items-center gap-2 md:flex xl:gap-2.5">
-          <Link
-            href="/login"
-            className="inline-flex h-10 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-[13px] font-semibold whitespace-nowrap text-[#0F172A] transition-colors hover:border-[#16A34A] hover:text-[#16A34A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/40 xl:px-4 xl:text-sm"
-          >
-            Login
-          </Link>
-          <Link
-            href="/register"
-            className="inline-flex h-10 items-center justify-center rounded-xl bg-[#16A34A] px-3.5 text-[13px] font-semibold whitespace-nowrap text-white shadow-sm transition-colors hover:bg-[#15803D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/40 focus-visible:ring-offset-2 xl:px-4 xl:text-sm"
-          >
-            Register
-          </Link>
+          {isPending ? (
+            <span
+              className="inline-flex items-center gap-2"
+              aria-label="Loading account"
+            >
+              <span className="h-5 w-12 animate-pulse rounded-full bg-[#E2E8F0]" />
+              <span className="h-9 w-9 animate-pulse rounded-full bg-[#E2E8F0]" />
+            </span>
+          ) : user ? (
+            <UserMenu user={user} />
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-[13px] font-semibold whitespace-nowrap text-[#0F172A] transition-colors hover:border-[#16A34A] hover:text-[#16A34A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/40 xl:px-4 xl:text-sm"
+              >
+                Login
+              </Link>
+              <Link
+                href="/register"
+                className="inline-flex h-10 items-center justify-center rounded-xl bg-[#16A34A] px-3.5 text-[13px] font-semibold whitespace-nowrap text-white shadow-sm transition-colors hover:bg-[#15803D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/40 focus-visible:ring-offset-2 xl:px-4 xl:text-sm"
+              >
+                Register
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Mobile trigger */}
@@ -188,23 +235,97 @@ export default function Navbar() {
                 })}
               </ul>
 
-              <div className="mt-auto flex flex-col gap-2.5 border-t border-[#E2E8F0] pt-5">
-                <SheetClose asChild>
-                  <Link
-                    href="/login"
-                    className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-sm font-semibold text-[#0F172A] transition-colors hover:border-[#16A34A] hover:text-[#16A34A]"
+              <div className="mt-auto border-t border-[#E2E8F0] pt-5">
+                {isPending ? (
+                  <div
+                    className="flex flex-col gap-2.5"
+                    aria-label="Loading account"
                   >
-                    Login
-                  </Link>
-                </SheetClose>
-                <SheetClose asChild>
-                  <Link
-                    href="/register"
-                    className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#16A34A] text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#15803D]"
-                  >
-                    Register
-                  </Link>
-                </SheetClose>
+                    <div className="flex items-center gap-2.5">
+                      <span className="h-10 w-10 animate-pulse rounded-full bg-[#E2E8F0]" />
+                      <div className="flex-1 space-y-1.5">
+                        <span className="block h-3 w-24 animate-pulse rounded-full bg-[#E2E8F0]" />
+                        <span className="block h-2.5 w-32 animate-pulse rounded-full bg-[#E2E8F0]" />
+                      </div>
+                    </div>
+                    <span className="block h-11 w-full animate-pulse rounded-xl bg-[#E2E8F0]" />
+                  </div>
+                ) : user ? (
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
+                      <UserAvatar
+                        name={user.name}
+                        image={user.image}
+                        className="h-10 w-10"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-heading text-sm font-bold text-[#0F172A]">
+                          {user.name || "BecheDaw User"}
+                        </p>
+                        <p className="truncate text-xs text-[#64748B]">
+                          {user.email || ""}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase",
+                          roleBadgeClass(user.role),
+                        )}
+                      >
+                        {roleLabel(user.role)}
+                      </span>
+                    </div>
+
+                    <ul className="flex flex-col gap-1">
+                      {roleLinks.map(({ label, href, icon: Icon }) => (
+                        <li key={href}>
+                          <SheetClose asChild>
+                            <Link
+                              href={href}
+                              className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-[#64748B] transition-colors hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+                            >
+                              <Icon className="h-4 w-4" />
+                              {label}
+                            </Link>
+                          </SheetClose>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleLogout()}
+                      disabled={loggingOut}
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 text-sm font-semibold text-red-600 transition-colors hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400/40 disabled:cursor-not-allowed disabled:opacity-70"
+                    >
+                      {loggingOut ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <LogOut className="h-4 w-4" />
+                      )}
+                      {loggingOut ? "Logging out..." : "Logout"}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
+                    <SheetClose asChild>
+                      <Link
+                        href="/login"
+                        className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-sm font-semibold text-[#0F172A] transition-colors hover:border-[#16A34A] hover:text-[#16A34A]"
+                      >
+                        Login
+                      </Link>
+                    </SheetClose>
+                    <SheetClose asChild>
+                      <Link
+                        href="/register"
+                        className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#16A34A] text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#15803D]"
+                      >
+                        Register
+                      </Link>
+                    </SheetClose>
+                  </div>
+                )}
               </div>
             </div>
           </SheetContent>

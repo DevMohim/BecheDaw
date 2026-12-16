@@ -28,7 +28,7 @@ export type LoginValues = z.infer<typeof loginSchema>;
 
 export const registerSchema = z
   .object({
-    role: z.enum(["buy", "sell"]),
+    role: z.enum(["user", "seller"]),
     fullName: z
       .string()
       .trim()
@@ -37,7 +37,7 @@ export const registerSchema = z
     email: emailSchema,
     password: passwordSchema,
     confirmPassword: z.string().min(1, "Please confirm your password"),
-    profileImage: z.any().optional(),
+    profileImage: z.string().url().optional().or(z.literal("")),
     businessName: z.string().trim().optional(),
     businessDescription: z.string().trim().optional(),
   })
@@ -50,7 +50,7 @@ export const registerSchema = z
       });
     }
 
-    if (data.role === "sell") {
+    if (data.role === "seller") {
       if (!data.businessName || data.businessName.length < 2) {
         ctx.addIssue({
           code: "custom",
@@ -67,22 +67,6 @@ export const registerSchema = z
       }
     }
 
-    const file = data.profileImage;
-    if (file instanceof File && file.size > 0) {
-      if (!file.type.startsWith("image/")) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["profileImage"],
-          message: "Only image files are allowed",
-        });
-      } else if (file.size > 5 * 1024 * 1024) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["profileImage"],
-          message: "Image must be 5MB or smaller",
-        });
-      }
-    }
   });
 
 export type RegisterValues = z.infer<typeof registerSchema>;

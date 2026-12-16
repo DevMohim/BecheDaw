@@ -8,7 +8,6 @@ import {
   Camera,
   Check,
   Loader2,
-  ShoppingBag,
   Store,
   Trash2,
   UserPlus,
@@ -16,6 +15,8 @@ import {
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
+import { uploadImage } from "@/lib/upload";
+import { authClient } from "@/lib/auth-client";
 import { registerSchema, type RegisterValues } from "@/lib/validations/auth";
 import PasswordField from "./PasswordField";
 import PasswordStrengthMeter from "./PasswordStrengthMeter";
@@ -28,13 +29,13 @@ import {
 
 const roles = [
   {
-    value: "buy",
+    value: "user",
     title: "Buy",
-    description: "Shop pre-owned items",
-    icon: ShoppingBag,
+    description: "Create a user account",
+    icon: UserPlus,
   },
   {
-    value: "sell",
+    value: "seller",
     title: "Sell",
     description: "List & sell items",
     icon: Store,
@@ -48,12 +49,14 @@ export default function RegisterForm() {
   const [preview, setPreview] = useState<string | null>(null);
   const [imageName, setImageName] = useState<string | null>(null);
   const [fileInputKey, setFileInputKey] = useState(0);
+  const [uploadedUrls, setUploadedUrls] = useState<string[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
     control,
-    setValue,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<RegisterValues>({
@@ -61,12 +64,12 @@ export default function RegisterForm() {
     mode: "onSubmit",
     reValidateMode: "onChange",
     defaultValues: {
-      role: "buy",
+      role: "user",
       fullName: "",
       email: "",
       password: "",
       confirmPassword: "",
-      profileImage: null,
+      profileImage: "",
       businessName: "",
       businessDescription: "",
     },
@@ -74,56 +77,119 @@ export default function RegisterForm() {
 
   const role = useWatch({ control, name: "role" });
   const password = useWatch({ control, name: "password" }) ?? "";
-  const imageError =
-    typeof errors.profileImage?.message === "string"
-      ? errors.profileImage.message
-      : undefined;
-
   useEffect(() => {
     return () => {
       if (preview) URL.revokeObjectURL(preview);
     };
   }, [preview]);
 
-  const { ref: fileInputRHFRef, onChange: onFileChange, ...fileRest } =
-    register("profileImage");
-
-  const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageChange = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     const file = event.target.files?.[0];
     if (preview) URL.revokeObjectURL(preview);
+    setImageError(null);
+    setUploadedUrls([]);
 
     if (!file) {
       setPreview(null);
       setImageName(null);
-      onFileChange(event);
+      return;
+    }
+
+    if (!file.type.startsWith("image/")) {
+      setImageError("Only image files are allowed");
+      setFileInputKey((k) => k + 1);
+      setPreview(null);
+      setImageName(null);
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setImageError("Image must be 5MB or smaller");
+      setFileInputKey((k) => k + 1);
+      setPreview(null);
+      setImageName(null);
       return;
     }
 
     setPreview(URL.createObjectURL(file));
     setImageName(file.name);
-    onFileChange(event);
-    void setValue("profileImage", file, { shouldValidate: true });
+    setIsUploading(true);
+
+    try {
+      const urls = await uploadImage(file);
+      if (urls.length === 0) {
+        throw new Error("Upload succeeded but no image URL was returned.");
+      }
+      setUploadedUrls(urls);
+      toast.success("Image uploaded", {
+        description: "Your profile image is ready.",
+      });
+    } catch (error) {
+      setImageError(
+        error instanceof Error ? error.message : "Image upload failed. Please try again.",
+      );
+      setPreview(null);
+      setImageName(null);
+      setFileInputKey((k) => k + 1);
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const removeImage = () => {
     if (preview) URL.revokeObjectURL(preview);
     setPreview(null);
     setImageName(null);
+    setUploadedUrls([]);
+    setImageError(null);
     setFileInputKey((k) => k + 1);
-    void setValue("profileImage", null, { shouldValidate: true });
   };
 
   const onSubmit = async (values: RegisterValues) => {
+    if (isUploading) {
+      toast.info("Please wait for the image upload to finish.");
+      return;
+    }
+
     setStatus(null);
-    // UI-only mock submit — replace with real auth call later.
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    const roleLabel = values.role === "sell" ? "Seller" : "Buyer";
+
+    const { error } = await authClient.signUp.email({
+      email: values.email,
+      password: values.password,
+      name: values.fullName,
+      image: uploadedUrls[0] || undefined,
+      role: values.role,
+      ...(values.role === "seller"
+        ? {
+            businessName: values.businessName,
+            businessDescription: values.businessDescription,
+          }
+        : {}),
+    });
+
+    if (error) {
+      const message =
+        error.message || "Registration failed. Please check your details.";
+      setStatus({ type: "error", text: message });
+      toast.error("Registration failed", { description: message });
+      return;
+    }
+
+    const roleLabel = values.role === "seller" ? "Seller" : "Buyer";
     setStatus({
       type: "success",
-      text: `${roleLabel} account for ${values.email} is ready to connect once auth is wired up.`,
+      text:
+        values.role === "seller"
+          ? `Seller account for ${values.email} created. Your application is pending admin approval.`
+          : `Account created for ${values.email}. You can log in now.`,
     });
-    toast.success("Registration submitted", {
-      description: `UI demo only — no ${roleLabel.toLowerCase()} account was created.`,
+    toast.success("Registration successful", {
+      description:
+        values.role === "seller"
+          ? `${roleLabel} account created — seller status is pending approval.`
+          : `${roleLabel} account created successfully.`,
     });
     reset();
     removeImage();
@@ -134,7 +200,12 @@ export default function RegisterForm() {
       {status ? (
         <div
           role="status"
-          className="rounded-xl border border-[#16A34A]/25 bg-[#16A34A]/5 px-3.5 py-3 text-xs leading-relaxed font-medium text-[#15803D]"
+          className={cn(
+            "rounded-xl border px-3.5 py-3 text-xs leading-relaxed font-medium",
+            status.type === "success"
+              ? "border-[#16A34A]/25 bg-[#16A34A]/5 text-[#15803D]"
+              : "border-red-300 bg-red-50 text-red-700",
+          )}
         >
           {status.text}
         </div>
@@ -240,7 +311,7 @@ export default function RegisterForm() {
       />
 
       {/* Conditional seller fields */}
-      {role === "sell" ? (
+      {role === "seller" ? (
         <div className="space-y-4 rounded-xl border border-[#16A34A]/20 bg-[#F8FAFC] p-4">
           <div className="space-y-0.5">
             <p className="font-heading text-sm font-bold text-[#0F172A]">
@@ -312,13 +383,22 @@ export default function RegisterForm() {
             ) : (
               <Camera className="h-4 w-4 text-[#64748B]" />
             )}
+            {isUploading ? (
+              <span className="absolute inset-0 flex items-center justify-center bg-white/70">
+                <Loader2 className="h-4 w-4 animate-spin text-[#16A34A]" />
+              </span>
+            ) : null}
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <label
               htmlFor="register-profile-image"
-              className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-[11px] font-semibold text-[#0F172A] transition-colors hover:border-[#16A34A] hover:text-[#16A34A] focus-within:ring-2 focus-within:ring-[#16A34A]/40"
+              aria-disabled={isUploading}
+              className={cn(
+                "inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-[11px] font-semibold text-[#0F172A] transition-colors hover:border-[#16A34A] hover:text-[#16A34A] focus-within:ring-2 focus-within:ring-[#16A34A]/40",
+                isUploading && "pointer-events-none opacity-60",
+              )}
             >
-              {imageName ? "Change" : "Upload"}
+              {isUploading ? "Uploading" : imageName ? "Change" : "Upload"}
             </label>
             {preview ? (
               <button
@@ -331,7 +411,9 @@ export default function RegisterForm() {
               </button>
             ) : null}
             <p className="min-w-0 flex-1 truncate text-[11px] text-[#64748B]">
-              {imageName ?? "JPG/PNG up to 5MB"}
+              {isUploading
+                ? "Uploading..."
+                : (imageName ?? "JPG/PNG up to 5MB")}
             </p>
           </div>
           <input
@@ -340,23 +422,22 @@ export default function RegisterForm() {
             type="file"
             accept="image/*"
             className="sr-only"
-            {...fileRest}
-            ref={fileInputRHFRef}
             onChange={handleImageChange}
+            disabled={isUploading}
           />
         </div>
-        <FieldError id="register-profile-image-error" message={imageError} />
+        <FieldError id="register-profile-image-error" message={imageError ?? undefined} />
       </div>
 
       <button
         type="submit"
-        disabled={isSubmitting}
+        disabled={isSubmitting || isUploading}
         className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#16A34A] text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#15803D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
       >
         {isSubmitting ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            Creating account...
+            {isUploading ? "Uploading image..." : "Creating account..."}
           </>
         ) : (
           <>
