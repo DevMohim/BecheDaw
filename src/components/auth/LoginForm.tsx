@@ -1,0 +1,164 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2, LogIn } from "lucide-react";
+import { toast } from "sonner";
+
+import { loginSchema, type LoginValues } from "@/lib/validations/auth";
+import PasswordField from "./PasswordField";
+import { TextField } from "@/components/ui/text-field";
+
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.81Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.88-3.01c-1.08.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.72-4.95H1.27v3.11A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28V6.61H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.39l4.01-3.11Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.61l4.01 3.11C6.22 6.88 8.87 4.77 12 4.77Z"
+      />
+    </svg>
+  );
+}
+
+export default function LoginForm() {
+  const [status, setStatus] = useState<{ type: "success" | "error"; text: string } | null>(
+    null,
+  );
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginValues>({
+    resolver: zodResolver(loginSchema),
+    mode: "onSubmit",
+    reValidateMode: "onChange",
+    defaultValues: { email: "", password: "" },
+  });
+
+  const onSubmit = async (values: LoginValues) => {
+    setStatus(null);
+    // UI-only mock submit — replace with real auth call later.
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    setStatus({
+      type: "success",
+      text: `Welcome back! Login for ${values.email} is ready to connect once auth is wired up.`,
+    });
+    toast.success("Login submitted", {
+      description: "UI demo only — no account was signed in.",
+    });
+    reset();
+  };
+
+  const handleGoogle = () => {
+    toast.info("Google sign-in coming soon", {
+      description: "Continue with email for now.",
+    });
+  };
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      {status ? (
+        <div
+          role="status"
+          className="rounded-xl border border-[#16A34A]/25 bg-[#16A34A]/5 px-3.5 py-3 text-xs leading-relaxed font-medium text-[#15803D]"
+        >
+          {status.text}
+        </div>
+      ) : null}
+
+      <TextField
+        id="login-email"
+        label="Email"
+        type="email"
+        inputMode="email"
+        autoComplete="email"
+        placeholder="you@example.com"
+        error={errors.email?.message}
+        {...register("email")}
+      />
+
+      <div className="space-y-1.5">
+        <PasswordField
+          id="login-password"
+          label="Password"
+          autoComplete="current-password"
+          placeholder="Enter your password"
+          error={errors.password?.message}
+          {...register("password")}
+        />
+        <div className="flex justify-end">
+          <Link
+            href="/forgot-password"
+            className="rounded text-xs font-semibold text-[#16A34A] transition-colors hover:text-[#15803D] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/40"
+          >
+            Forgot password?
+          </Link>
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#16A34A] text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#15803D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+      >
+        {isSubmitting ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Signing in...
+          </>
+        ) : (
+          <>
+            <LogIn className="h-4 w-4" />
+            Login
+          </>
+        )}
+      </button>
+
+      <div className="relative py-1">
+        <div className="absolute inset-0 flex items-center" aria-hidden="true">
+          <span className="w-full border-t border-[#E2E8F0]" />
+        </div>
+        <div className="relative flex justify-center">
+          <span className="bg-white px-3 text-xs text-[#64748B]">
+            or continue with
+          </span>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={handleGoogle}
+        className="inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-white text-sm font-semibold text-[#0F172A] transition-colors hover:border-[#16A34A] hover:bg-[#F8FAFC] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/40"
+      >
+        <GoogleIcon />
+        Continue with Google
+      </button>
+
+      <p className="pt-1 text-center text-sm text-[#64748B]">
+        Don&apos;t have an account?{" "}
+        <Link
+          href="/register"
+          className="rounded font-semibold text-[#16A34A] transition-colors hover:text-[#15803D] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/40"
+        >
+          Register
+        </Link>
+      </p>
+    </form>
+  );
+}

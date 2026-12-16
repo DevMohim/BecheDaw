@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 import Navbar from "@/components/shared/Navbar";
 
@@ -33,6 +34,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col bg-[#F8FAFC] text-[#0F172A]">
         <Navbar />
         <main className="flex-1">{children}</main>
+        <Toaster
+          position="top-right"
+          richColors
+          toastOptions={{
+            style: {
+              borderRadius: "12px",
+              fontFamily: "var(--font-inter), sans-serif",
+            },
+          }}
+        />
       </body>
     </html>
   );
