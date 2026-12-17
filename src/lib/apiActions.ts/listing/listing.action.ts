@@ -7,8 +7,11 @@ import { auth } from "@/lib/auth";
 export interface Category {
   _id: string;
   name: string;
+  slug?: string;
   description?: string;
+  image?: string | null;
   isActive?: boolean;
+  listingCount?: number;
 }
 
 interface CategoryResponse {
@@ -127,6 +130,7 @@ export interface ListingsPageResult {
 export interface PublicListingFilters {
   q?: string;
   categoryId?: string;
+  categorySlug?: string;
   condition?: string;
   location?: string;
   minPrice?: string;
