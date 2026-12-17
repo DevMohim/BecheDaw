@@ -100,6 +100,81 @@ export interface DeleteListingResult {
   message: string;
 }
 
+export interface PublicListing {
+  _id: string;
+  title: string;
+  description: string;
+  images: string[];
+  price: number;
+  categoryId: string;
+  categoryName: string;
+  condition: string;
+  location: string;
+  status: string;
+  isFeatured: boolean;
+  views: number;
+  createdAt: string;
+}
+
+export interface ListingsPageResult {
+  data: PublicListing[];
+  total: number;
+  page: number;
+  totalPages: number;
+  limit: number;
+}
+
+export interface PublicListingFilters {
+  q?: string;
+  categoryId?: string;
+  condition?: string;
+  location?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  sort?: string;
+  page?: string;
+  limit?: string;
+}
+
+/** Public marketplace browse — all filtering/sorting/pagination is server-side. */
+export const getPublicListings = async (
+  filters: PublicListingFilters = {},
+): Promise<ListingsPageResult | null> => {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== null && `${value}`.trim() !== "") {
+      params.set(key, `${value}`.trim());
+    }
+  }
+  const queryString = params.toString();
+
+  try {
+    const res = await fetch(
+      `${process.env.BASE_API_URL}/api/v1/listings${queryString ? `?${queryString}` : ""}`,
+      { cache: "no-store" },
+    );
+
+    if (!res.ok) {
+      throw new Error(`Get listings api responded with ${res.status}`);
+    }
+
+    const body = (await res.json()) as Partial<ListingsPageResult> & {
+      success?: boolean;
+    };
+
+    return {
+      data: body.data ?? [],
+      total: body.total ?? 0,
+      page: body.page ?? 1,
+      totalPages: body.totalPages ?? 0,
+      limit: body.limit ?? 12,
+    };
+  } catch (err) {
+    console.log("get public listings error", err);
+    return null;
+  }
+};
+
 export interface AdminListing {
   _id: string;
   title: string;
@@ -168,7 +243,7 @@ export const getAdminListings = async (filters?: {
 
   try {
     const res = await fetch(
-      `${process.env.BASE_API_URL}/api/v1/listings${queryString ? `?${queryString}` : ""}`,
+      `${process.env.BASE_API_URL}/api/v1/listings/admin${queryString ? `?${queryString}` : ""}`,
       {
         headers: { cookie },
         cache: "no-store",
