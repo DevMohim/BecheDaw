@@ -35,7 +35,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Navbar />
         <main className="flex-1">{children}</main>
         <Toaster
-          position="top-right"
+          position="bottom-right"
+          duration={1000}
           richColors
           toastOptions={{
             style: {

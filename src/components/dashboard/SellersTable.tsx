@@ -130,7 +130,7 @@ function SellerActions({
           {isActing("approve") ? "Approving…" : "Approve"}
         </Button>
       )}
-      {status !== "rejected" && (
+      {status === "pending" && (
         <Button
           type="button"
           size={size}
@@ -183,16 +183,29 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
     id: string;
     action: ActionType;
   } | null>(null);
+  const [overrides, setOverrides] = useState<
+    Record<string, Partial<Pick<Seller, "sellerStatus" | "isBanned">>>
+  >({});
+
+  const displaySellers = useMemo(
+    () =>
+      sellers.map((seller) =>
+        overrides[seller._id]
+          ? { ...seller, ...overrides[seller._id] }
+          : seller,
+      ),
+    [sellers, overrides],
+  );
 
   const counts = useMemo(() => {
     const base: Record<StatusFilter, number> = {
-      all: sellers.length,
+      all: displaySellers.length,
       approved: 0,
       pending: 0,
       rejected: 0,
       banned: 0,
     };
-    for (const seller of sellers) {
+    for (const seller of displaySellers) {
       if (seller.isBanned) base.banned += 1;
       if (
         seller.sellerStatus === "approved" ||
@@ -203,11 +216,11 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
       }
     }
     return base;
-  }, [sellers]);
+  }, [displaySellers]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return sellers.filter((seller) => {
+    return displaySellers.filter((seller) => {
       if (statusFilter === "banned") {
         if (!seller.isBanned) return false;
       } else if (
@@ -221,11 +234,11 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
         .filter(Boolean)
         .some((value) => value!.toLowerCase().includes(q));
     });
-  }, [sellers, query, statusFilter]);
+  }, [displaySellers, query, statusFilter]);
 
   const selected = useMemo(
-    () => sellers.find((seller) => seller._id === selectedId) ?? null,
-    [sellers, selectedId],
+    () => displaySellers.find((seller) => seller._id === selectedId) ?? null,
+    [displaySellers, selectedId],
   );
 
   const hasActiveFilters = query.trim().length > 0 || statusFilter !== "all";
@@ -248,8 +261,17 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
               : await updateSellerBan(seller._id, action === "ban");
 
         if (result.success) {
+          const nextState: Partial<Pick<Seller, "sellerStatus" | "isBanned">> =
+            action === "approve"
+              ? { sellerStatus: "approved" }
+              : action === "reject"
+                ? { sellerStatus: "rejected" }
+                : { isBanned: action === "ban" };
+          setOverrides((prev) => ({
+            ...prev,
+            [seller._id]: { ...prev[seller._id], ...nextState },
+          }));
           toast.success(result.message);
-          if (seller._id === selectedId) setSelectedId(null);
           router.refresh();
         } else {
           toast.error("Action failed", { description: result.message });
@@ -382,7 +404,7 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
                         <div className="flex items-center gap-3">
                           <UserAvatar
                             name={seller.name}
-                            image={seller.profileImage}
+                            image={seller.image ?? seller.profileImage}
                           />
                           <div className="min-w-0">
                             <p className="truncate font-semibold text-[#0F172A]">
@@ -449,7 +471,7 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
                   <div className="flex items-start gap-3">
                     <UserAvatar
                       name={seller.name}
-                      image={seller.profileImage}
+                      image={seller.image ?? seller.profileImage}
                       className="h-10 w-10"
                     />
                     <div className="min-w-0 flex-1">
@@ -522,7 +544,7 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
                 <div className="flex items-center gap-3">
                   <UserAvatar
                     name={selected.name}
-                    image={selected.profileImage}
+                    image={selected.image ?? selected.profileImage}
                     className="h-12 w-12 text-sm"
                   />
                   <div className="min-w-0">

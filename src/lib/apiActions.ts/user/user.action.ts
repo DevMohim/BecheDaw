@@ -9,6 +9,7 @@ export interface Seller {
   name: string;
   email: string;
   profileImage?: string | null;
+  image?: string | null;
   phone?: string | null;
   address?: string | null;
   role: "seller";
