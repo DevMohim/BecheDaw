@@ -8,6 +8,15 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "30mb",
     },
   },
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "**",
+        
+      },
+    ],
+  },
   turbopack: {
     rules: {
       "*.css": {
