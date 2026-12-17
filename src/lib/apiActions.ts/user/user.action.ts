@@ -1,0 +1,96 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+export type SellerStatus = "pending" | "approved" | "rejected";
+
+export interface Seller {
+  _id: string;
+  name: string;
+  email: string;
+  profileImage?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  role: "seller";
+  sellerStatus?: SellerStatus | null;
+  businessName?: string | null;
+  businessDescription?: string | null;
+  isBanned?: boolean | null;
+  wishlist?: string[];
+  createdAt?: string | Date | null;
+  updatedAt?: string | Date | null;
+}
+
+export interface SellerResponse {
+  success: boolean;
+  message: string;
+  data: Seller[];
+}
+
+export interface SellerMutationResult {
+  success: boolean;
+  message: string;
+}
+
+export const getSellers = async (): Promise<SellerResponse | undefined> => {
+  try {
+    const res = await fetch(
+      `${process.env.BASE_API_URL}/api/v1/allUsers/sellers`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) {
+      throw new Error("Get user api not working");
+    }
+
+    return (await res.json()) as SellerResponse;
+  } catch (err) {
+    console.log("get seller error", err);
+    return undefined;
+  }
+};
+
+const updateSeller = async (
+  id: string,
+  payload: { sellerStatus?: SellerStatus; isBanned?: boolean },
+): Promise<SellerMutationResult> => {
+  try {
+    const res = await fetch(
+      `${process.env.BASE_API_URL}/api/v1/allUsers/sellers/${id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+    );
+
+    const body = (await res.json().catch(() => null)) as
+      | { success?: boolean; message?: string }
+      | null;
+
+    if (!res.ok || !body?.success) {
+      return {
+        success: false,
+        message: body?.message ?? "Could not update seller. Please try again.",
+      };
+    }
+
+    revalidatePath("/dashboard/admin/sellers");
+    return { success: true, message: body.message ?? "Seller updated" };
+  } catch (err) {
+    console.log("update seller error", err);
+    return {
+      success: false,
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+};
+
+export const updateSellerStatus = async (
+  id: string,
+  sellerStatus: SellerStatus,
+): Promise<SellerMutationResult> => updateSeller(id, { sellerStatus });
+
+export const updateSellerBan = async (
+  id: string,
+  isBanned: boolean,
+): Promise<SellerMutationResult> => updateSeller(id, { isBanned });

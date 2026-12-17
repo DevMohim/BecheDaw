@@ -1,0 +1,105 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { Ban, Clock, ShieldCheck, TriangleAlert, Users } from "lucide-react";
+
+import { auth } from "@/lib/auth";
+import { getSellers } from "@/lib/apiActions.ts/user/user.action";
+import SellersTable from "@/components/dashboard/SellersTable";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+
+export const metadata: Metadata = { title: "Manage Sellers" };
+
+export default async function AdminSellersPage() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  const role = (session?.user as { role?: string | null } | undefined)?.role;
+  if (role !== "admin") {
+    redirect("/dashboard");
+  }
+
+  const result = await getSellers();
+  const sellers = result?.data ?? [];
+  const loadFailed = !result;
+
+  const approvedCount = sellers.filter(
+    (seller) => seller.sellerStatus === "approved" && !seller.isBanned,
+  ).length;
+  const pendingCount = sellers.filter(
+    (seller) => (seller.sellerStatus ?? "pending") === "pending",
+  ).length;
+  const flaggedCount = sellers.filter(
+    (seller) => seller.sellerStatus === "rejected" || seller.isBanned,
+  ).length;
+
+  const stats = [
+    { label: "Total Sellers", value: sellers.length, icon: Users },
+    { label: "Approved", value: approvedCount, icon: ShieldCheck },
+    { label: "Pending Review", value: pendingCount, icon: Clock },
+    { label: "Rejected or Banned", value: flaggedCount, icon: Ban },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="font-heading text-2xl font-bold tracking-tight text-[#0F172A]">
+              Sellers
+            </h1>
+            <Badge variant="pending">Admin</Badge>
+          </div>
+          <p className="mt-1 text-sm text-[#64748B]">
+            Review seller applications, approve accounts, and manage bans.
+          </p>
+        </div>
+        <Button asChild variant="outline">
+          <Link href="/">View Marketplace</Link>
+        </Button>
+      </div>
+
+      {loadFailed ? (
+        <Card>
+          <CardContent className="flex flex-col items-center px-6 py-12 text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-100 text-red-600">
+              <TriangleAlert className="h-7 w-7" />
+            </span>
+            <h2 className="mt-4 font-heading text-lg font-bold text-[#0F172A]">
+              Couldn&apos;t load sellers
+            </h2>
+            <p className="mt-1 max-w-md text-sm text-[#64748B]">
+              We couldn&apos;t reach the seller service. Make sure the API server
+              is running, then refresh this page.
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {stats.map(({ label, value, icon: Icon }) => (
+              <Card key={label}>
+                <CardContent className="flex items-center justify-between gap-3 pt-5">
+                  <div>
+                    <p className="text-xs font-medium text-[#64748B]">
+                      {label}
+                    </p>
+                    <p className="mt-1 font-heading text-2xl font-bold text-[#0F172A]">
+                      {value}
+                    </p>
+                  </div>
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#16A34A]/10 text-[#16A34A]">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          <SellersTable sellers={sellers} />
+        </>
+      )}
+    </div>
+  );
+}
