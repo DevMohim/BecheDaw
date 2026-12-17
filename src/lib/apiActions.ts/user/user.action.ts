@@ -95,3 +95,89 @@ export const updateSellerBan = async (
   id: string,
   isBanned: boolean,
 ): Promise<SellerMutationResult> => updateSeller(id, { isBanned });
+
+export interface User {
+  _id: string;
+  name: string;
+  email: string;
+  image?: string | null;
+  profileImage?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  role: "user";
+  isBanned?: boolean | null;
+  createdAt?: string | Date | null;
+  updatedAt?: string | Date | null;
+}
+
+export interface UserResponse {
+  success: boolean;
+  message: string;
+  data: User[];
+}
+
+export const getUsers = async (): Promise<UserResponse | undefined> => {
+  try {
+    const res = await fetch(`${process.env.BASE_API_URL}/api/v1/allUsers/users`, {
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      throw new Error("Get users api not working");
+    }
+
+    return (await res.json()) as UserResponse;
+  } catch (err) {
+    console.log("get users error", err);
+    return undefined;
+  }
+};
+
+const updateUser = async (
+  id: string,
+  payload: { isBanned?: boolean; promote?: true },
+  options: { revalidateSellers?: boolean } = {},
+): Promise<SellerMutationResult> => {
+  try {
+    const res = await fetch(
+      `${process.env.BASE_API_URL}/api/v1/allUsers/users/${id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+    );
+
+    const body = (await res.json().catch(() => null)) as
+      | { success?: boolean; message?: string }
+      | null;
+
+    if (!res.ok || !body?.success) {
+      return {
+        success: false,
+        message: body?.message ?? "Could not update user. Please try again.",
+      };
+    }
+
+    revalidatePath("/dashboard/admin/users");
+    if (options.revalidateSellers) {
+      revalidatePath("/dashboard/admin/sellers");
+    }
+    return { success: true, message: body.message ?? "User updated" };
+  } catch (err) {
+    console.log("update user error", err);
+    return {
+      success: false,
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+};
+
+export const updateUserBan = async (
+  id: string,
+  isBanned: boolean,
+): Promise<SellerMutationResult> => updateUser(id, { isBanned });
+
+export const promoteUserToSeller = async (
+  id: string,
+): Promise<SellerMutationResult> =>
+  updateUser(id, { promote: true }, { revalidateSellers: true });
