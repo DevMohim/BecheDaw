@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Ban,
   CalendarDays,
@@ -21,6 +21,7 @@ import {
   promoteUserToSeller,
   updateUserBan,
   type User,
+  type UserMeta,
 } from "@/lib/apiActions.ts/user/user.action";
 import UserAvatar from "@/components/shared/UserAvatar";
 import { Badge } from "@/components/ui/badge";
@@ -128,11 +129,39 @@ function UserActions({
   );
 }
 
-export default function UsersTable({ users }: { users: User[] }) {
+function buildFilterUrl(
+  pathname: string,
+  query: string,
+  status: StatusFilter,
+) {
+  const params = new URLSearchParams();
+  const trimmed = query.trim();
+  if (trimmed) params.set("q", trimmed);
+  if (status !== "all") params.set("status", status);
+  const qs = params.toString();
+  return qs ? `${pathname}?${qs}` : pathname;
+}
+
+export default function UsersTable({
+  users,
+  meta,
+  initialQuery,
+  initialStatus,
+}: {
+  users: User[];
+  meta: UserMeta;
+  initialQuery: string;
+  initialStatus: StatusFilter;
+}) {
   const router = useRouter();
+  const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
-  const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [query, setQuery] = useState(initialQuery);
+  const [prevInitialQuery, setPrevInitialQuery] = useState(initialQuery);
+  const [statusFilter, setStatusFilter] =
+    useState<StatusFilter>(initialStatus);
+  const [prevInitialStatus, setPrevInitialStatus] =
+    useState<StatusFilter>(initialStatus);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(
     null,
@@ -146,6 +175,39 @@ export default function UsersTable({ users }: { users: User[] }) {
   >({});
   const [promotedIds, setPromotedIds] = useState<Set<string>>(new Set());
 
+  if (initialQuery !== prevInitialQuery) {
+    setPrevInitialQuery(initialQuery);
+    setQuery(initialQuery);
+  }
+  if (initialStatus !== prevInitialStatus) {
+    setPrevInitialStatus(initialStatus);
+    setStatusFilter(initialStatus);
+  }
+
+  const navigate = (nextQuery: string, nextStatus: StatusFilter) => {
+    startTransition(() => {
+      router.replace(buildFilterUrl(pathname, nextQuery, nextStatus), {
+        scroll: false,
+      });
+    });
+  };
+
+  // Debounce search input into the URL query string.
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed === initialQuery) return;
+
+    const timer = setTimeout(() => {
+      startTransition(() => {
+        router.replace(buildFilterUrl(pathname, trimmed, statusFilter), {
+          scroll: false,
+        });
+      });
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [query, initialQuery, statusFilter, pathname, router]);
+
   const displayUsers = useMemo(
     () =>
       users
@@ -156,30 +218,11 @@ export default function UsersTable({ users }: { users: User[] }) {
     [users, overrides, promotedIds],
   );
 
-  const counts = useMemo(() => {
-    const base: Record<StatusFilter, number> = {
-      all: displayUsers.length,
-      active: 0,
-      banned: 0,
-    };
-    for (const user of displayUsers) {
-      if (user.isBanned) base.banned += 1;
-      else base.active += 1;
-    }
-    return base;
-  }, [displayUsers]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return displayUsers.filter((user) => {
-      if (statusFilter === "banned" && !user.isBanned) return false;
-      if (statusFilter === "active" && user.isBanned) return false;
-      if (!q) return true;
-      return [user.name, user.email, user.phone, user.address]
-        .filter(Boolean)
-        .some((value) => value!.toLowerCase().includes(q));
-    });
-  }, [displayUsers, query, statusFilter]);
+  const counts: Record<StatusFilter, number> = {
+    all: meta.total,
+    active: meta.active,
+    banned: meta.banned,
+  };
 
   const selected = useMemo(
     () => displayUsers.find((user) => user._id === selectedId) ?? null,
@@ -188,9 +231,15 @@ export default function UsersTable({ users }: { users: User[] }) {
 
   const hasActiveFilters = query.trim().length > 0 || statusFilter !== "all";
 
+  const selectStatusFilter = (nextStatus: StatusFilter) => {
+    setStatusFilter(nextStatus);
+    navigate(query, nextStatus);
+  };
+
   const clearFilters = () => {
     setQuery("");
     setStatusFilter("all");
+    navigate("", "all");
   };
 
   const runAction = (user: User, action: ActionType) => {
@@ -248,13 +297,13 @@ export default function UsersTable({ users }: { users: User[] }) {
             <p className="text-xs text-[#64748B]">
               Showing{" "}
               <span className="font-semibold text-[#0F172A]">
-                {filtered.length}
+                {meta.filteredTotal}
               </span>{" "}
               of{" "}
               <span className="font-semibold text-[#0F172A]">
-                {displayUsers.length}
+                {meta.total}
               </span>{" "}
-              {displayUsers.length === 1 ? "user" : "users"}
+              {meta.total === 1 ? "user" : "users"}
             </p>
           </div>
 
@@ -265,7 +314,7 @@ export default function UsersTable({ users }: { users: User[] }) {
                 <button
                   key={filter.value}
                   type="button"
-                  onClick={() => setStatusFilter(filter.value)}
+                  onClick={() => selectStatusFilter(filter.value)}
                   aria-pressed={active}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
@@ -292,18 +341,18 @@ export default function UsersTable({ users }: { users: User[] }) {
         </div>
 
         {/* Empty state */}
-        {filtered.length === 0 ? (
+        {displayUsers.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F1F5F9] text-[#64748B]">
               <Inbox className="h-7 w-7" />
             </span>
             <h2 className="mt-4 font-heading text-base font-bold text-[#0F172A]">
-              {displayUsers.length === 0
+              {meta.total === 0
                 ? "No users yet"
                 : "No users match your filters"}
             </h2>
             <p className="mt-1 max-w-sm text-sm text-[#64748B]">
-              {displayUsers.length === 0
+              {meta.total === 0
                 ? "Buyer accounts will appear here once users register on BecheDaw."
                 : "Try a different search term or clear your filters to see all users."}
             </p>
@@ -336,7 +385,7 @@ export default function UsersTable({ users }: { users: User[] }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0]">
-                  {filtered.map((user) => (
+                  {displayUsers.map((user) => (
                     <tr
                       key={user._id}
                       className="align-top transition-colors hover:bg-[#F8FAFC]/70"
@@ -399,7 +448,7 @@ export default function UsersTable({ users }: { users: User[] }) {
 
             {/* Mobile cards */}
             <ul className="divide-y divide-[#E2E8F0] md:hidden">
-              {filtered.map((user) => (
+              {displayUsers.map((user) => (
                 <li key={user._id} className="p-4">
                   <div className="flex items-start gap-3">
                     <UserAvatar

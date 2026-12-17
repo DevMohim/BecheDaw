@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Ban,
   CalendarDays,
@@ -23,6 +23,7 @@ import {
   updateSellerBan,
   updateSellerStatus,
   type Seller,
+  type SellerMeta,
   type SellerStatus,
 } from "@/lib/apiActions.ts/user/user.action";
 import UserAvatar from "@/components/shared/UserAvatar";
@@ -170,11 +171,39 @@ function SellerActions({
   );
 }
 
-export default function SellersTable({ sellers }: { sellers: Seller[] }) {
+function buildFilterUrl(
+  pathname: string,
+  query: string,
+  status: StatusFilter,
+) {
+  const params = new URLSearchParams();
+  const trimmed = query.trim();
+  if (trimmed) params.set("q", trimmed);
+  if (status !== "all") params.set("status", status);
+  const qs = params.toString();
+  return qs ? `${pathname}?${qs}` : pathname;
+}
+
+export default function SellersTable({
+  sellers,
+  meta,
+  initialQuery,
+  initialStatus,
+}: {
+  sellers: Seller[];
+  meta: SellerMeta;
+  initialQuery: string;
+  initialStatus: StatusFilter;
+}) {
   const router = useRouter();
+  const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
-  const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [query, setQuery] = useState(initialQuery);
+  const [prevInitialQuery, setPrevInitialQuery] = useState(initialQuery);
+  const [statusFilter, setStatusFilter] =
+    useState<StatusFilter>(initialStatus);
+  const [prevInitialStatus, setPrevInitialStatus] =
+    useState<StatusFilter>(initialStatus);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(
     null,
@@ -187,6 +216,39 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
     Record<string, Partial<Pick<Seller, "sellerStatus" | "isBanned">>>
   >({});
 
+  if (initialQuery !== prevInitialQuery) {
+    setPrevInitialQuery(initialQuery);
+    setQuery(initialQuery);
+  }
+  if (initialStatus !== prevInitialStatus) {
+    setPrevInitialStatus(initialStatus);
+    setStatusFilter(initialStatus);
+  }
+
+  const navigate = (nextQuery: string, nextStatus: StatusFilter) => {
+    startTransition(() => {
+      router.replace(buildFilterUrl(pathname, nextQuery, nextStatus), {
+        scroll: false,
+      });
+    });
+  };
+
+  // Debounce search input into the URL query string.
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed === initialQuery) return;
+
+    const timer = setTimeout(() => {
+      startTransition(() => {
+        router.replace(buildFilterUrl(pathname, trimmed, statusFilter), {
+          scroll: false,
+        });
+      });
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [query, initialQuery, statusFilter, pathname, router]);
+
   const displaySellers = useMemo(
     () =>
       sellers.map((seller) =>
@@ -197,44 +259,13 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
     [sellers, overrides],
   );
 
-  const counts = useMemo(() => {
-    const base: Record<StatusFilter, number> = {
-      all: displaySellers.length,
-      approved: 0,
-      pending: 0,
-      rejected: 0,
-      banned: 0,
-    };
-    for (const seller of displaySellers) {
-      if (seller.isBanned) base.banned += 1;
-      if (
-        seller.sellerStatus === "approved" ||
-        seller.sellerStatus === "pending" ||
-        seller.sellerStatus === "rejected"
-      ) {
-        base[seller.sellerStatus] += 1;
-      }
-    }
-    return base;
-  }, [displaySellers]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return displaySellers.filter((seller) => {
-      if (statusFilter === "banned") {
-        if (!seller.isBanned) return false;
-      } else if (
-        statusFilter !== "all" &&
-        seller.sellerStatus !== statusFilter
-      ) {
-        return false;
-      }
-      if (!q) return true;
-      return [seller.name, seller.email, seller.businessName]
-        .filter(Boolean)
-        .some((value) => value!.toLowerCase().includes(q));
-    });
-  }, [displaySellers, query, statusFilter]);
+  const counts: Record<StatusFilter, number> = {
+    all: meta.total,
+    approved: meta.approved,
+    pending: meta.pending,
+    rejected: meta.rejected,
+    banned: meta.banned,
+  };
 
   const selected = useMemo(
     () => displaySellers.find((seller) => seller._id === selectedId) ?? null,
@@ -243,9 +274,15 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
 
   const hasActiveFilters = query.trim().length > 0 || statusFilter !== "all";
 
+  const selectStatusFilter = (nextStatus: StatusFilter) => {
+    setStatusFilter(nextStatus);
+    navigate(query, nextStatus);
+  };
+
   const clearFilters = () => {
     setQuery("");
     setStatusFilter("all");
+    navigate("", "all");
   };
 
   const runAction = (seller: Seller, action: ActionType) => {
@@ -306,13 +343,13 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
             <p className="text-xs text-[#64748B]">
               Showing{" "}
               <span className="font-semibold text-[#0F172A]">
-                {filtered.length}
+                {meta.filteredTotal}
               </span>{" "}
               of{" "}
               <span className="font-semibold text-[#0F172A]">
-                {sellers.length}
+                {meta.total}
               </span>{" "}
-              {sellers.length === 1 ? "seller" : "sellers"}
+              {meta.total === 1 ? "seller" : "sellers"}
             </p>
           </div>
 
@@ -323,7 +360,7 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
                 <button
                   key={filter.value}
                   type="button"
-                  onClick={() => setStatusFilter(filter.value)}
+                  onClick={() => selectStatusFilter(filter.value)}
                   aria-pressed={active}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
@@ -350,18 +387,18 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
         </div>
 
         {/* Empty state */}
-        {filtered.length === 0 ? (
+        {displaySellers.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F1F5F9] text-[#64748B]">
               <Inbox className="h-7 w-7" />
             </span>
             <h2 className="mt-4 font-heading text-base font-bold text-[#0F172A]">
-              {sellers.length === 0
+              {meta.total === 0
                 ? "No sellers yet"
                 : "No sellers match your filters"}
             </h2>
             <p className="mt-1 max-w-sm text-sm text-[#64748B]">
-              {sellers.length === 0
+              {meta.total === 0
                 ? "Seller applications will appear here once users apply to sell on BecheDaw."
                 : "Try a different search term or clear your filters to see all sellers."}
             </p>
@@ -395,7 +432,7 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0]">
-                  {filtered.map((seller) => (
+                  {displaySellers.map((seller) => (
                     <tr
                       key={seller._id}
                       className="align-top transition-colors hover:bg-[#F8FAFC]/70"
@@ -466,7 +503,7 @@ export default function SellersTable({ sellers }: { sellers: Seller[] }) {
 
             {/* Mobile cards */}
             <ul className="divide-y divide-[#E2E8F0] md:hidden">
-              {filtered.map((seller) => (
+              {displaySellers.map((seller) => (
                 <li key={seller._id} className="p-4">
                   <div className="flex items-start gap-3">
                     <UserAvatar

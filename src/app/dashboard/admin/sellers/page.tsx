@@ -13,32 +13,62 @@ import { Card, CardContent } from "@/components/ui/card";
 
 export const metadata: Metadata = { title: "Manage Sellers" };
 
-export default async function AdminSellersPage() {
+const SELLER_STATUS_FILTERS = [
+  "all",
+  "approved",
+  "pending",
+  "rejected",
+  "banned",
+] as const;
+type SellerStatusFilter = (typeof SELLER_STATUS_FILTERS)[number];
+
+const EMPTY_META = {
+  total: 0,
+  approved: 0,
+  pending: 0,
+  rejected: 0,
+  banned: 0,
+  flagged: 0,
+  filteredTotal: 0,
+};
+
+function firstString(value: string | string[] | undefined) {
+  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+}
+
+export default async function AdminSellersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[]; status?: string | string[] }>;
+}) {
   const session = await auth.api.getSession({ headers: await headers() });
   const role = (session?.user as { role?: string | null } | undefined)?.role;
   if (role !== "admin") {
     redirect("/dashboard");
   }
 
-  const result = await getSellers();
+  const params = await searchParams;
+  const query = firstString(params.q).trim();
+  const rawStatus = firstString(params.status).toLowerCase();
+  const statusFilter: SellerStatusFilter = (
+    SELLER_STATUS_FILTERS as readonly string[]
+  ).includes(rawStatus)
+    ? (rawStatus as SellerStatusFilter)
+    : "all";
+
+  const result = await getSellers({
+    q: query || undefined,
+    status: statusFilter,
+  });
   const sellers = result?.data ?? [];
+  const meta = result?.meta ?? EMPTY_META;
   const loadFailed = !result;
 
-  const approvedCount = sellers.filter(
-    (seller) => seller.sellerStatus === "approved" && !seller.isBanned,
-  ).length;
-  const pendingCount = sellers.filter(
-    (seller) => (seller.sellerStatus ?? "pending") === "pending",
-  ).length;
-  const flaggedCount = sellers.filter(
-    (seller) => seller.sellerStatus === "rejected" || seller.isBanned,
-  ).length;
-
   const stats = [
-    { label: "Total Sellers", value: sellers.length, icon: Users },
-    { label: "Approved", value: approvedCount, icon: ShieldCheck },
-    { label: "Pending Review", value: pendingCount, icon: Clock },
-    { label: "Rejected or Banned", value: flaggedCount, icon: Ban },
+    { label: "Total Sellers", value: meta.total, icon: Users },
+    { label: "Approved", value: meta.approved, icon: ShieldCheck },
+    { label: "Pending Review", value: meta.pending, icon: Clock },
+    { label: "Rejected or Banned", value: meta.flagged, icon: Ban },
   ];
 
   return (
@@ -97,7 +127,12 @@ export default async function AdminSellersPage() {
             ))}
           </div>
 
-          <SellersTable sellers={sellers} />
+          <SellersTable
+            sellers={sellers}
+            meta={meta}
+            initialQuery={query}
+            initialStatus={statusFilter}
+          />
         </>
       )}
     </div>

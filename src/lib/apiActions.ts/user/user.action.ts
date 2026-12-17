@@ -22,10 +22,26 @@ export interface Seller {
   updatedAt?: string | Date | null;
 }
 
+export interface SellerFilters {
+  q?: string;
+  status?: string;
+}
+
+export interface SellerMeta {
+  total: number;
+  approved: number;
+  pending: number;
+  rejected: number;
+  banned: number;
+  flagged: number;
+  filteredTotal: number;
+}
+
 export interface SellerResponse {
   success: boolean;
   message: string;
   data: Seller[];
+  meta: SellerMeta;
 }
 
 export interface SellerMutationResult {
@@ -33,10 +49,23 @@ export interface SellerMutationResult {
   message: string;
 }
 
-export const getSellers = async (): Promise<SellerResponse | undefined> => {
+const buildFilterQuery = (filters?: { q?: string; status?: string }) => {
+  const params = new URLSearchParams();
+  const q = filters?.q?.trim();
+  if (q) params.set("q", q);
+  if (filters?.status && filters.status !== "all") {
+    params.set("status", filters.status);
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
+};
+
+export const getSellers = async (
+  filters?: SellerFilters,
+): Promise<SellerResponse | undefined> => {
   try {
     const res = await fetch(
-      `${process.env.BASE_API_URL}/api/v1/allUsers/sellers`,
+      `${process.env.BASE_API_URL}/api/v1/allUsers/sellers${buildFilterQuery(filters)}`,
       { cache: "no-store" },
     );
     if (!res.ok) {
@@ -110,17 +139,33 @@ export interface User {
   updatedAt?: string | Date | null;
 }
 
+export interface UserFilters {
+  q?: string;
+  status?: string;
+}
+
+export interface UserMeta {
+  total: number;
+  active: number;
+  banned: number;
+  filteredTotal: number;
+}
+
 export interface UserResponse {
   success: boolean;
   message: string;
   data: User[];
+  meta: UserMeta;
 }
 
-export const getUsers = async (): Promise<UserResponse | undefined> => {
+export const getUsers = async (
+  filters?: UserFilters,
+): Promise<UserResponse | undefined> => {
   try {
-    const res = await fetch(`${process.env.BASE_API_URL}/api/v1/allUsers/users`, {
-      cache: "no-store",
-    });
+    const res = await fetch(
+      `${process.env.BASE_API_URL}/api/v1/allUsers/users${buildFilterQuery(filters)}`,
+      { cache: "no-store" },
+    );
     if (!res.ok) {
       throw new Error("Get users api not working");
     }

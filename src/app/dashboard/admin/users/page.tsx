@@ -13,24 +13,52 @@ import { Card, CardContent } from "@/components/ui/card";
 
 export const metadata: Metadata = { title: "Manage Users" };
 
-export default async function AdminUsersPage() {
+const USER_STATUS_FILTERS = ["all", "active", "banned"] as const;
+type UserStatusFilter = (typeof USER_STATUS_FILTERS)[number];
+
+const EMPTY_META = {
+  total: 0,
+  active: 0,
+  banned: 0,
+  filteredTotal: 0,
+};
+
+function firstString(value: string | string[] | undefined) {
+  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+}
+
+export default async function AdminUsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[]; status?: string | string[] }>;
+}) {
   const session = await auth.api.getSession({ headers: await headers() });
   const role = (session?.user as { role?: string | null } | undefined)?.role;
   if (role !== "admin") {
     redirect("/dashboard");
   }
 
-  const result = await getUsers();
+  const params = await searchParams;
+  const query = firstString(params.q).trim();
+  const rawStatus = firstString(params.status).toLowerCase();
+  const statusFilter: UserStatusFilter = (
+    USER_STATUS_FILTERS as readonly string[]
+  ).includes(rawStatus)
+    ? (rawStatus as UserStatusFilter)
+    : "all";
+
+  const result = await getUsers({
+    q: query || undefined,
+    status: statusFilter,
+  });
   const users = result?.data ?? [];
+  const meta = result?.meta ?? EMPTY_META;
   const loadFailed = !result;
 
-  const bannedCount = users.filter((user) => user.isBanned).length;
-  const activeCount = users.length - bannedCount;
-
   const stats = [
-    { label: "Total Users", value: users.length, icon: Users },
-    { label: "Active", value: activeCount, icon: ShieldCheck },
-    { label: "Banned", value: bannedCount, icon: Ban },
+    { label: "Total Users", value: meta.total, icon: Users },
+    { label: "Active", value: meta.active, icon: ShieldCheck },
+    { label: "Banned", value: meta.banned, icon: Ban },
   ];
 
   return (
@@ -89,7 +117,12 @@ export default async function AdminUsersPage() {
             ))}
           </div>
 
-          <UsersTable users={users} />
+          <UsersTable
+            users={users}
+            meta={meta}
+            initialQuery={query}
+            initialStatus={statusFilter}
+          />
         </>
       )}
     </div>
