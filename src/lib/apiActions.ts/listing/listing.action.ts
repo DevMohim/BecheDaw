@@ -100,6 +100,173 @@ export interface DeleteListingResult {
   message: string;
 }
 
+export interface AdminListing {
+  _id: string;
+  title: string;
+  description: string;
+  images: string[];
+  price: number;
+  categoryId: string;
+  categoryName: string;
+  condition: string;
+  location: string;
+  status: string;
+  isFeatured: boolean;
+  views: number;
+  sellerId: string;
+  sellerName: string;
+  sellerEmail: string;
+  sellerBusinessName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListingMeta {
+  total: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+  active: number;
+  sold: number;
+  featured: number;
+  filteredTotal: number;
+}
+
+export interface AdminListingsResult {
+  data: AdminListing[];
+  meta: ListingMeta;
+}
+
+async function getAdminContext(): Promise<{
+  cookie: string;
+  allowed: boolean;
+}> {
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  const user = session?.user as { role?: string | null } | undefined;
+  const cookie = requestHeaders.get("cookie") ?? "";
+  return {
+    cookie,
+    allowed: Boolean(user && user.role === "admin" && cookie),
+  };
+}
+
+/** Admin listing browser with server-side search/status filter + meta counts. */
+export const getAdminListings = async (filters?: {
+  q?: string;
+  status?: string;
+}): Promise<AdminListingsResult | null> => {
+  const { cookie, allowed } = await getAdminContext();
+  if (!allowed) return null;
+
+  const params = new URLSearchParams();
+  if (filters?.q) params.set("q", filters.q);
+  if (filters?.status && filters.status !== "all") {
+    params.set("status", filters.status);
+  }
+  const queryString = params.toString();
+
+  try {
+    const res = await fetch(
+      `${process.env.BASE_API_URL}/api/v1/listings${queryString ? `?${queryString}` : ""}`,
+      {
+        headers: { cookie },
+        cache: "no-store",
+      },
+    );
+
+    if (!res.ok) {
+      throw new Error(`Get admin listings api responded with ${res.status}`);
+    }
+
+    const body = (await res.json()) as {
+      data?: AdminListing[];
+      meta?: ListingMeta;
+    };
+    return {
+      data: body.data ?? [],
+      meta: body.meta ?? {
+        total: 0,
+        pending: 0,
+        approved: 0,
+        rejected: 0,
+        active: 0,
+        sold: 0,
+        featured: 0,
+        filteredTotal: 0,
+      },
+    };
+  } catch (err) {
+    console.log("get admin listings error", err);
+    return null;
+  }
+};
+
+async function adminListingMutation(
+  listingId: string,
+  init: { method: "PATCH" | "DELETE"; body?: Record<string, unknown> },
+): Promise<DeleteListingResult> {
+  const { cookie, allowed } = await getAdminContext();
+  if (!allowed) {
+    return { success: false, message: "Only admins can perform this action." };
+  }
+
+  if (!/^[a-f\d]{24}$/i.test(listingId)) {
+    return { success: false, message: "Invalid listing id." };
+  }
+
+  try {
+    const res = await fetch(
+      `${process.env.BASE_API_URL}/api/v1/listings/${listingId}`,
+      {
+        method: init.method,
+        headers: {
+          cookie,
+          ...(init.body ? { "Content-Type": "application/json" } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+        cache: "no-store",
+      },
+    );
+
+    const body = (await res.json().catch(() => null)) as {
+      success?: boolean;
+      message?: string;
+    } | null;
+
+    if (!res.ok || !body?.success) {
+      return {
+        success: false,
+        message: body?.message ?? "Action failed. Please try again.",
+      };
+    }
+
+    return {
+      success: true,
+      message: body.message ?? "Listing updated successfully",
+    };
+  } catch (err) {
+    console.log("admin listing action error", err);
+    return {
+      success: false,
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+}
+
+export const updateListingStatus = async (
+  listingId: string,
+  status: "approved" | "rejected",
+) => adminListingMutation(listingId, { method: "PATCH", body: { status } });
+
+export const toggleListingFeatured = async (
+  listingId: string,
+  isFeatured: boolean,
+) => adminListingMutation(listingId, { method: "PATCH", body: { isFeatured } });
+
+export const deleteListingAdmin = async (listingId: string) =>
+  adminListingMutation(listingId, { method: "DELETE" });
+
 /** Deletes one of the signed-in seller's own pending/rejected listings. */
 export const deleteListing = async (
   listingId: string,

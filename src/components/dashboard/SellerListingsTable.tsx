@@ -115,7 +115,7 @@ function ListingDetail({ listing }: { listing: MyListing }) {
                 key={`${url}-${index}`}
                 className={cn(
                   "relative overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]",
-                  index === 0 ? "col-span-2 aspect-[16/10]" : "aspect-square",
+                  index === 0 ? "col-span-2 aspect-16/10" : "aspect-square",
                 )}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -133,7 +133,7 @@ function ListingDetail({ listing }: { listing: MyListing }) {
             ))}
           </div>
         ) : (
-          <div className="flex aspect-[16/9] items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8]">
+          <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8]">
             <Package className="h-8 w-8" />
           </div>
         )}
@@ -280,7 +280,7 @@ export default function SellerListingsTable({
       <Card>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] border-collapse text-left">
+            <table className="w-full min-w-225 border-collapse text-left">
               <thead>
                 <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-semibold tracking-wide text-[#64748B] uppercase">
                   <th className="px-4 py-3">Listing</th>
@@ -319,7 +319,7 @@ export default function SellerListingsTable({
                           <ListingThumb listing={listing} />
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <p className="max-w-[210px] truncate text-sm font-semibold text-[#0F172A]">
+                              <p className="max-w-52.5 truncate text-sm font-semibold text-[#0F172A]">
                                 {listing.title}
                               </p>
                               {listing.isFeatured && (
@@ -328,7 +328,7 @@ export default function SellerListingsTable({
                             </div>
                             <p className="mt-0.5 flex items-center gap-1 text-xs text-[#64748B]">
                               <MapPin className="h-3 w-3 shrink-0" />
-                              <span className="max-w-[200px] truncate">
+                              <span className="max-w-50 truncate">
                                 {listing.location}
                               </span>
                             </p>
@@ -419,7 +419,7 @@ export default function SellerListingsTable({
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-listing-title"
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+          className="fixed inset-0 z-60 flex items-center justify-center p-4"
         >
           <button
             type="button"
