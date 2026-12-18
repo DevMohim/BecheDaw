@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, PackageOpen, ShieldCheck, ShoppingBag } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -9,6 +10,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { cn } from "@/lib/utils";
+import { useSession } from "@/lib/auth-client";
+import { startCheckout } from "@/lib/apiActions.ts/order/order.action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,8 +29,7 @@ import {
   fieldClassName,
 } from "@/components/ui/text-field";
 
-const MOCK_DELIVERY_FEE = 60;
-const PROCESSING_DELAY_MS = 1400;
+const DEFAULT_DELIVERY_FEE = 60;
 
 const CONDITION_LABELS: Record<string, string> = {
   new: "New",
@@ -98,9 +100,11 @@ const formatPrice = (value: number) =>
 
 export default function BuyNowDialog({
   listing,
-  deliveryFee = MOCK_DELIVERY_FEE,
+  deliveryFee = DEFAULT_DELIVERY_FEE,
   triggerClassName,
 }: BuyNowDialogProps) {
+  const router = useRouter();
+  const { data: session, isPending } = useSession();
   const [open, setOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
@@ -122,23 +126,6 @@ export default function BuyNowDialog({
     },
   });
 
-  // Simulate a short payment hand-off with no network request.
-  useEffect(() => {
-    if (!isProcessing) return;
-
-    const timer = setTimeout(() => {
-      setIsProcessing(false);
-      toast.info("Checkout isn't connected yet", {
-        id: "checkout-demo",
-        duration: 4500,
-        description:
-          "No payment was taken. Payment integration will be added in the next step.",
-      });
-    }, PROCESSING_DELAY_MS);
-
-    return () => clearTimeout(timer);
-  }, [isProcessing]);
-
   const imageSrc = listing.image?.trim() || null;
   const showImage = Boolean(imageSrc) && !imageFailed;
   const conditionLabel = CONDITION_LABELS[listing.condition] ?? listing.condition;
@@ -158,9 +145,55 @@ export default function BuyNowDialog({
     if (!nextOpen) reset();
   };
 
-  const onSubmit = () => {
+  const redirectToLogin = () => {
+    toast.info("Please sign in to continue", {
+      id: "checkout-signin",
+      duration: 4500,
+      description: "Sign in to complete your purchase.",
+    });
+    router.push(
+      `/login?callbackUrl=${encodeURIComponent(`/listings/${listing.id}`)}`,
+    );
+  };
+
+  const onSubmit = async (values: CheckoutValues) => {
     if (isProcessing) return;
+
+    // Wait for the session check to settle before deciding the user is a guest.
+    if (!session?.user && !isPending) {
+      redirectToLogin();
+      return;
+    }
+
     setIsProcessing(true);
+
+    const result = await startCheckout({
+      listingId: listing.id,
+      fullName: values.fullName,
+      phone: values.phone,
+      shippingAddress: values.address,
+      deliveryNote: values.deliveryNote,
+    });
+
+    if (!result.success) {
+      setIsProcessing(false);
+
+      if (result.code === "UNAUTHORIZED") {
+        redirectToLogin();
+        return;
+      }
+
+      toast.error("Could not start checkout", {
+        id: "checkout-error",
+        duration: 4500,
+        description: result.message,
+      });
+      return;
+    }
+
+    // Redirect to Stripe-hosted Checkout. Keep isProcessing=true so the dialog
+    // cannot be closed or re-submitted while the browser navigates away.
+    window.location.assign(result.url);
   };
 
   return (

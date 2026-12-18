@@ -79,7 +79,16 @@ export default function LoginForm() {
       description: "Welcome back to BecheDaw.",
     });
     reset();
-    router.push("/");
+
+    const callbackUrl = new URLSearchParams(window.location.search).get(
+      "callbackUrl",
+    );
+    const destination =
+      callbackUrl && callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")
+        ? callbackUrl
+        : "/";
+
+    router.push(destination);
     router.refresh();
   };
 
