@@ -1,41 +1,40 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight } from "lucide-react";
 
 import type { PublicCategory } from "@/lib/apiActions/category/category.action";
 import { cn } from "@/lib/utils";
-import { CategoryGlyph } from "./category-icons";
 
-function CategoryArtwork({ category }: { category: PublicCategory }) {
-  if (category.image) {
+const EXTENSIONS = ["jpg", "jpeg", "png", "webp", "avif"] as const;
+
+function CategoryImage({ slug, name }: { slug: string; name: string }) {
+  const [extIndex, setExtIndex] = useState(0);
+
+  // সব extension ব্যর্থ হলে খালি placeholder দেখাবে
+  if (extIndex >= EXTENSIONS.length) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={category.image}
-        alt=""
-        loading="lazy"
-        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+      <div
+        aria-hidden="true"
+        className="flex h-full w-full items-center justify-center bg-[#F1F5F9]"
       />
     );
   }
 
+  const src = `/images/categories/${encodeURIComponent(slug)}.${EXTENSIONS[extIndex]}`;
+
   return (
-    <div
-      aria-hidden="true"
-      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#F0FDF4]"
-    >
-      <span className="absolute -top-10 -left-8 h-28 w-28 rounded-full bg-[#DCFCE7]/70" />
-      <span className="absolute -right-6 -bottom-10 h-32 w-32 rounded-full border border-[#16A34A]/10 bg-[#DCFCE7]/50" />
-      <span className="relative flex h-16 w-16 items-center justify-center rounded-xl border border-[#16A34A]/15 bg-white text-[#16A34A] shadow-sm transition-transform duration-300 group-hover:-translate-y-0.5">
-        <CategoryGlyph
-          slug={category.slug}
-          className="h-8 w-8"
-          strokeWidth={1.75}
-        />
-      </span>
-    </div>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      key={src}
+      src={src}
+      alt={`${name} category`}
+      loading="lazy"
+      onError={() => setExtIndex((i) => i + 1)}
+      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+    />
   );
 }
 
@@ -75,7 +74,7 @@ export function CategoryCard({
         className="group flex h-full flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-[#16A34A]/35 hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#16A34A]/40 focus-visible:ring-offset-2 focus-visible:outline-none"
       >
         <div className="relative aspect-16/10 w-full shrink-0 overflow-hidden bg-[#F1F5F9]">
-          <CategoryArtwork category={category} />
+          <CategoryImage slug={category.slug} name={category.name} />
         </div>
 
         <div className="flex flex-1 flex-col p-4 sm:p-5">

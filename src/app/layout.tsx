@@ -3,6 +3,7 @@ import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
 import Navbar from "@/components/shared/Navbar";
+import Footer from "@/components/shared/Footer";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body suppressHydrationWarning className="flex min-h-full flex-col bg-[#F8FAFC] text-[#0F172A]">
         <Navbar />
         <main className="flex-1">{children}</main>
+        <Footer />
         <Toaster
           position="bottom-right"
           duration={1000}
