@@ -11,7 +11,7 @@ import { z } from "zod";
 
 import { cn } from "@/lib/utils";
 import { useSession } from "@/lib/auth-client";
-import { startCheckout } from "@/lib/apiActions.ts/order/order.action";
+import { startCheckout } from "@/lib/apiActions/order/order.action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -128,11 +128,15 @@ export default function BuyNowDialog({
 
   const imageSrc = listing.image?.trim() || null;
   const showImage = Boolean(imageSrc) && !imageFailed;
-  const conditionLabel = CONDITION_LABELS[listing.condition] ?? listing.condition;
-  const conditionVariant = CONDITION_BADGE_VARIANT[listing.condition] ?? "outline";
+  const conditionLabel =
+    CONDITION_LABELS[listing.condition] ?? listing.condition;
+  const conditionVariant =
+    CONDITION_BADGE_VARIANT[listing.condition] ?? "outline";
   const conditionClass = CONDITION_BADGE_CLASS[listing.condition];
 
-  const itemPrice = Number.isFinite(listing.price) ? Math.max(0, listing.price) : 0;
+  const itemPrice = Number.isFinite(listing.price)
+    ? Math.max(0, listing.price)
+    : 0;
   const safeDeliveryFee = Number.isFinite(deliveryFee)
     ? Math.max(0, deliveryFee)
     : 0;
@@ -241,7 +245,7 @@ export default function BuyNowDialog({
                 Order summary
               </h2>
               <div className="flex items-start gap-3.5 sm:gap-4">
-                <div className="relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white sm:h-20 sm:w-20">
+                <div className="relative h-18 w-18 shrink-0 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white sm:h-20 sm:w-20">
                   {showImage && imageSrc ? (
                     <Image
                       src={imageSrc}
@@ -262,10 +266,7 @@ export default function BuyNowDialog({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <Badge
-                    variant={conditionVariant}
-                    className={conditionClass}
-                  >
+                  <Badge variant={conditionVariant} className={conditionClass}>
                     {conditionLabel}
                   </Badge>
 
@@ -340,7 +341,7 @@ export default function BuyNowDialog({
                     }
                     className={fieldClassName(
                       Boolean(errors.address),
-                      "min-h-[92px] resize-y py-3 leading-relaxed",
+                      "min-h-23 resize-y py-3 leading-relaxed",
                     )}
                     {...register("address")}
                   />
@@ -365,7 +366,7 @@ export default function BuyNowDialog({
                     }
                     className={fieldClassName(
                       Boolean(errors.deliveryNote),
-                      "min-h-[72px] resize-y py-3 leading-relaxed",
+                      "min-h-18 resize-y py-3 leading-relaxed",
                     )}
                     {...register("deliveryNote")}
                   />
@@ -377,7 +378,10 @@ export default function BuyNowDialog({
               </section>
 
               {/* Payment breakdown + actions */}
-              <aside aria-label="Payment and actions" className="min-w-0 space-y-4">
+              <aside
+                aria-label="Payment and actions"
+                className="min-w-0 space-y-4"
+              >
                 <section
                   aria-labelledby="checkout-payment-heading"
                   className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:p-5"

@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import {
   createListing,
   type Category,
-} from "@/lib/apiActions.ts/listing/listing.action";
+} from "@/lib/apiActions/listing/listing.action";
 import {
   LISTING_CONDITIONS,
   MAX_LISTING_IMAGES,
@@ -79,9 +79,7 @@ export default function CreateListingForm({
     };
   }, [previews]);
 
-  const handleFilesSelected = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleFilesSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(event.target.files ?? []);
     event.target.value = "";
     if (selected.length === 0) return;
@@ -154,18 +152,14 @@ export default function CreateListingForm({
   const noCategories = categories.length === 0;
 
   return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      noValidate
-      className="space-y-5"
-    >
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
       {noCategories && (
         <div
           role="alert"
           className="rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-3.5 py-3 text-xs leading-relaxed font-medium text-amber-800"
         >
-          No categories are available yet. Ask an admin to add categories
-          before creating a listing.
+          No categories are available yet. Ask an admin to add categories before
+          creating a listing.
         </div>
       )}
 
@@ -279,9 +273,7 @@ export default function CreateListingForm({
 
       {/* Images */}
       <div className="space-y-2">
-        <FieldLabel htmlFor="listing-images">
-          Images
-        </FieldLabel>
+        <FieldLabel htmlFor="listing-images">Images</FieldLabel>
         <p className="text-xs text-[#64748B]">
           Add 1–{MAX_LISTING_IMAGES} images (max 5MB each). The first image will
           be used as the cover.

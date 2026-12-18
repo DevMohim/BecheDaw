@@ -26,7 +26,7 @@ import {
   updateListingStatus,
   type AdminListing,
   type ListingMeta,
-} from "@/lib/apiActions.ts/listing/listing.action";
+} from "@/lib/apiActions/listing/listing.action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -46,12 +46,7 @@ export type ListingStatusFilter =
   | "active"
   | "sold";
 
-type RowAction =
-  | "approve"
-  | "reject"
-  | "delete"
-  | "feature"
-  | "unfeature";
+type RowAction = "approve" | "reject" | "delete" | "feature" | "unfeature";
 
 interface ConfirmTarget {
   listing: AdminListing;
@@ -74,12 +69,7 @@ const CONDITION_LABELS: Record<string, string> = {
   refurbished: "Refurbished",
 };
 
-type BadgeVariant =
-  | "default"
-  | "pending"
-  | "muted"
-  | "destructive"
-  | "outline";
+type BadgeVariant = "default" | "pending" | "muted" | "destructive" | "outline";
 
 const STATUS_META: Record<string, { label: string; variant: BadgeVariant }> = {
   pending: { label: "Pending", variant: "pending" },
@@ -229,13 +219,18 @@ function ListingActions({
               ? `Remove ${listing.title} from featured`
               : `Feature ${listing.title}`
           }
-          title={listing.isFeatured ? "Remove from featured" : "Mark as featured"}
+          title={
+            listing.isFeatured ? "Remove from featured" : "Mark as featured"
+          }
         >
           {busyAction === "feature" || busyAction === "unfeature" ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
             <Star
-              className={cn("h-3.5 w-3.5", listing.isFeatured && "fill-current")}
+              className={cn(
+                "h-3.5 w-3.5",
+                listing.isFeatured && "fill-current",
+              )}
             />
           )}
         </Button>
@@ -688,7 +683,9 @@ export default function AdminListingsTable({
                   <th className="px-5 py-3 font-semibold">Status</th>
                   <th className="px-5 py-3 font-semibold">Featured</th>
                   <th className="px-5 py-3 font-semibold">Submitted</th>
-                  <th className="px-5 py-3 text-right font-semibold">Actions</th>
+                  <th className="px-5 py-3 text-right font-semibold">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
@@ -728,8 +725,7 @@ export default function AdminListingsTable({
                       {formatPrice(listing.price)}
                     </td>
                     <td className="px-5 py-4 text-sm whitespace-nowrap text-[#334155]">
-                      {CONDITION_LABELS[listing.condition] ??
-                        listing.condition}
+                      {CONDITION_LABELS[listing.condition] ?? listing.condition}
                     </td>
                     <td className="px-5 py-4">
                       <StatusBadge status={listing.status} />
@@ -856,8 +852,8 @@ export default function AdminListingsTable({
                   <span className="font-semibold text-[#0F172A]">
                     {confirmTarget.listing.title}
                   </span>{" "}
-                  will be permanently removed along with its images. This
-                  cannot be undone.
+                  will be permanently removed along with its images. This cannot
+                  be undone.
                 </>
               )}
             </p>

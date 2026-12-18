@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { ListPlus } from "lucide-react";
 
 import { auth } from "@/lib/auth";
-import { getMyListings } from "@/lib/apiActions.ts/listing/listing.action";
+import { getMyListings } from "@/lib/apiActions/listing/listing.action";
 import SellerListingsTable from "@/components/dashboard/SellerListingsTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

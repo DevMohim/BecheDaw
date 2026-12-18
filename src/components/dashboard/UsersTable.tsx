@@ -22,7 +22,7 @@ import {
   updateUserBan,
   type User,
   type UserMeta,
-} from "@/lib/apiActions.ts/user/user.action";
+} from "@/lib/apiActions/user/user.action";
 import UserAvatar from "@/components/shared/UserAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -82,7 +82,9 @@ function UserActions({
   onRequest: (user: User, action: "ban" | "promote") => void;
 }) {
   const isActing = (action: ActionType) =>
-    isPending && activeAction?.id === user._id && activeAction.action === action;
+    isPending &&
+    activeAction?.id === user._id &&
+    activeAction.action === action;
 
   const actionClass =
     "h-7 gap-1 rounded-lg px-2 text-[11px] [&_svg]:h-3 [&_svg]:w-3";
@@ -129,11 +131,7 @@ function UserActions({
   );
 }
 
-function buildFilterUrl(
-  pathname: string,
-  query: string,
-  status: StatusFilter,
-) {
+function buildFilterUrl(pathname: string, query: string, status: StatusFilter) {
   const params = new URLSearchParams();
   const trimmed = query.trim();
   if (trimmed) params.set("q", trimmed);
@@ -158,8 +156,7 @@ export default function UsersTable({
   const [isPending, startTransition] = useTransition();
   const [query, setQuery] = useState(initialQuery);
   const [prevInitialQuery, setPrevInitialQuery] = useState(initialQuery);
-  const [statusFilter, setStatusFilter] =
-    useState<StatusFilter>(initialStatus);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialStatus);
   const [prevInitialStatus, setPrevInitialStatus] =
     useState<StatusFilter>(initialStatus);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -300,9 +297,7 @@ export default function UsersTable({
                 {meta.filteredTotal}
               </span>{" "}
               of{" "}
-              <span className="font-semibold text-[#0F172A]">
-                {meta.total}
-              </span>{" "}
+              <span className="font-semibold text-[#0F172A]">{meta.total}</span>{" "}
               {meta.total === 1 ? "user" : "users"}
             </p>
           </div>

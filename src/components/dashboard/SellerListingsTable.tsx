@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import {
   deleteListing,
   type MyListing,
-} from "@/lib/apiActions.ts/listing/listing.action";
+} from "@/lib/apiActions/listing/listing.action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -35,12 +35,7 @@ const conditionLabels: Record<string, string> = {
   refurbished: "Refurbished",
 };
 
-type BadgeVariant =
-  | "default"
-  | "pending"
-  | "muted"
-  | "destructive"
-  | "outline";
+type BadgeVariant = "default" | "pending" | "muted" | "destructive" | "outline";
 
 const statusMeta: Record<string, { label: string; variant: BadgeVariant }> = {
   pending: { label: "Pending", variant: "pending" },
@@ -215,8 +210,7 @@ function ListingDetail({ listing }: { listing: MyListing }) {
           "This listing is live and visible to buyers."}
         {listing.status === "rejected" &&
           "This listing was rejected by admin. You can delete it and create a new one."}
-        {listing.status === "sold" &&
-          "This listing has been marked as sold."}
+        {listing.status === "sold" && "This listing has been marked as sold."}
         <span className="mt-1.5 block text-[11px] text-[#94A3B8]">
           Submitted on {formatDate(listing.createdAt)}
           {status.label !== listing.status ? ` · ${status.label}` : ""}

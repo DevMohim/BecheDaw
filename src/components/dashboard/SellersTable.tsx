@@ -25,7 +25,7 @@ import {
   type Seller,
   type SellerMeta,
   type SellerStatus,
-} from "@/lib/apiActions.ts/user/user.action";
+} from "@/lib/apiActions/user/user.action";
 import UserAvatar from "@/components/shared/UserAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -151,9 +151,7 @@ function SellerActions({
         className={actionClass}
         disabled={isPending}
         onClick={() =>
-          seller.isBanned
-            ? onAction(seller, "unban")
-            : onRequest(seller, "ban")
+          seller.isBanned ? onAction(seller, "unban") : onRequest(seller, "ban")
         }
       >
         {seller.isBanned ? (
@@ -161,21 +159,13 @@ function SellerActions({
         ) : (
           <Ban className="h-3.5 w-3.5" />
         )}
-        {seller.isBanned
-          ? isActing("unban")
-            ? "Unbanning…"
-            : "Unban"
-          : "Ban"}
+        {seller.isBanned ? (isActing("unban") ? "Unbanning…" : "Unban") : "Ban"}
       </Button>
     </div>
   );
 }
 
-function buildFilterUrl(
-  pathname: string,
-  query: string,
-  status: StatusFilter,
-) {
+function buildFilterUrl(pathname: string, query: string, status: StatusFilter) {
   const params = new URLSearchParams();
   const trimmed = query.trim();
   if (trimmed) params.set("q", trimmed);
@@ -200,8 +190,7 @@ export default function SellersTable({
   const [isPending, startTransition] = useTransition();
   const [query, setQuery] = useState(initialQuery);
   const [prevInitialQuery, setPrevInitialQuery] = useState(initialQuery);
-  const [statusFilter, setStatusFilter] =
-    useState<StatusFilter>(initialStatus);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialStatus);
   const [prevInitialStatus, setPrevInitialStatus] =
     useState<StatusFilter>(initialStatus);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -319,7 +308,10 @@ export default function SellersTable({
     });
   };
 
-  const requestAction = (seller: Seller, action: "reject" | "ban" | "unban") => {
+  const requestAction = (
+    seller: Seller,
+    action: "reject" | "ban" | "unban",
+  ) => {
     setConfirmTarget({ seller, action });
   };
 
@@ -346,9 +338,7 @@ export default function SellersTable({
                 {meta.filteredTotal}
               </span>{" "}
               of{" "}
-              <span className="font-semibold text-[#0F172A]">
-                {meta.total}
-              </span>{" "}
+              <span className="font-semibold text-[#0F172A]">{meta.total}</span>{" "}
               {meta.total === 1 ? "seller" : "sellers"}
             </p>
           </div>
@@ -462,7 +452,9 @@ export default function SellersTable({
                         </p>
                       </td>
                       <td className="px-5 py-4 text-xs text-[#475569]">
-                        <p className="whitespace-nowrap">{seller.phone || "—"}</p>
+                        <p className="whitespace-nowrap">
+                          {seller.phone || "—"}
+                        </p>
                         <p className="mt-0.5 max-w-[160px] truncate text-[#64748B]">
                           {seller.address || "—"}
                         </p>

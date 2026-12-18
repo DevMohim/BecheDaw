@@ -4,7 +4,7 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight } from "lucide-react";
 
-import type { PublicCategory } from "@/lib/apiActions.ts/category/category.action";
+import type { PublicCategory } from "@/lib/apiActions/category/category.action";
 import { cn } from "@/lib/utils";
 import { CategoryGlyph } from "./category-icons";
 
@@ -29,7 +29,11 @@ function CategoryArtwork({ category }: { category: PublicCategory }) {
       <span className="absolute -top-10 -left-8 h-28 w-28 rounded-full bg-[#DCFCE7]/70" />
       <span className="absolute -right-6 -bottom-10 h-32 w-32 rounded-full border border-[#16A34A]/10 bg-[#DCFCE7]/50" />
       <span className="relative flex h-16 w-16 items-center justify-center rounded-xl border border-[#16A34A]/15 bg-white text-[#16A34A] shadow-sm transition-transform duration-300 group-hover:-translate-y-0.5">
-        <CategoryGlyph slug={category.slug} className="h-8 w-8" strokeWidth={1.75} />
+        <CategoryGlyph
+          slug={category.slug}
+          className="h-8 w-8"
+          strokeWidth={1.75}
+        />
       </span>
     </div>
   );

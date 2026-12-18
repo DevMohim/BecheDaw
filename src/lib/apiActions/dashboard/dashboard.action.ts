@@ -1,0 +1,210 @@
+"use server";
+
+import { headers } from "next/headers";
+
+export interface SellerOverviewKpis {
+  totalRevenue: number;
+  activeListings: number;
+  pendingOrders: number;
+  totalSales: number;
+}
+
+export interface SellerSalesChartPoint {
+  key: string;
+  label: string;
+  revenue: number;
+  orders: number;
+}
+
+export interface SellerOverviewSalesChart {
+  daily: SellerSalesChartPoint[];
+  monthly: SellerSalesChartPoint[];
+}
+
+export interface SellerOverviewRecentOrder {
+  orderId: string;
+  listingId: string;
+  listingTitle: string;
+  listingImage: string | null;
+  buyerId: string;
+  buyerName: string;
+  totalAmount: number;
+  status: string;
+  paymentStatus: string;
+  createdAt: string;
+}
+
+export interface SellerOverviewTopListing {
+  listingId: string;
+  title: string;
+  image: string | null;
+  price: number;
+  status: string;
+  views: number;
+  createdAt: string;
+}
+
+export interface SellerOverviewData {
+  kpis: SellerOverviewKpis;
+  salesChart: SellerOverviewSalesChart;
+  recentOrders: SellerOverviewRecentOrder[];
+  topListings: SellerOverviewTopListing[];
+}
+
+export type SellerOverviewErrorCode =
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
+  | "CONFIG_ERROR"
+  | "NETWORK_ERROR"
+  | "SERVER_ERROR";
+
+export type SellerOverviewResult =
+  | { success: true; data: SellerOverviewData }
+  | { success: false; code: SellerOverviewErrorCode; message: string };
+
+interface OverviewEnvelope {
+  success?: boolean;
+  message?: string;
+  data?: {
+    kpis?: Partial<SellerOverviewKpis>;
+    salesChart?: {
+      daily?: Partial<SellerSalesChartPoint>[];
+      monthly?: Partial<SellerSalesChartPoint>[];
+    };
+    recentOrders?: Partial<SellerOverviewRecentOrder>[];
+    topListings?: Partial<SellerOverviewTopListing>[];
+  };
+}
+
+const toNumber = (value: unknown): number => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const toString = (value: unknown): string =>
+  typeof value === "string" ? value : "";
+
+const toNullableString = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() ? value.trim() : null;
+
+function normalizeChartPoints(
+  points: Partial<SellerSalesChartPoint>[] | undefined,
+): SellerSalesChartPoint[] {
+  if (!Array.isArray(points)) return [];
+
+  return points.map((point, index) => ({
+    key: toString(point.key) || String(index),
+    label: toString(point.label),
+    revenue: Math.max(0, toNumber(point.revenue)),
+    orders: Math.max(0, Math.trunc(toNumber(point.orders))),
+  }));
+}
+
+function normalizeOverview(
+  data: NonNullable<OverviewEnvelope["data"]>,
+): SellerOverviewData {
+  const kpis = data.kpis ?? {};
+  const chart = data.salesChart ?? {};
+
+  return {
+    kpis: {
+      totalRevenue: Math.max(0, toNumber(kpis.totalRevenue)),
+      activeListings: Math.max(0, Math.trunc(toNumber(kpis.activeListings))),
+      pendingOrders: Math.max(0, Math.trunc(toNumber(kpis.pendingOrders))),
+      totalSales: Math.max(0, Math.trunc(toNumber(kpis.totalSales))),
+    },
+    salesChart: {
+      daily: normalizeChartPoints(chart.daily),
+      monthly: normalizeChartPoints(chart.monthly),
+    },
+    recentOrders: (Array.isArray(data.recentOrders) ? data.recentOrders : []).map(
+      (order) => ({
+        orderId: toString(order.orderId),
+        listingId: toString(order.listingId),
+        listingTitle: toString(order.listingTitle) || "Listing unavailable",
+        listingImage: toNullableString(order.listingImage),
+        buyerId: toString(order.buyerId),
+        buyerName: toString(order.buyerName) || "Buyer unavailable",
+        totalAmount: toNumber(order.totalAmount),
+        status: toString(order.status) || "pending",
+        paymentStatus: toString(order.paymentStatus) || "unpaid",
+        createdAt: toString(order.createdAt),
+      }),
+    ),
+    topListings: (Array.isArray(data.topListings) ? data.topListings : []).map(
+      (listing) => ({
+        listingId: toString(listing.listingId),
+        title: toString(listing.title) || "Untitled listing",
+        image: toNullableString(listing.image),
+        price: toNumber(listing.price),
+        status: toString(listing.status) || "pending",
+        views: Math.max(0, Math.trunc(toNumber(listing.views))),
+        createdAt: toString(listing.createdAt),
+      }),
+    ),
+  };
+}
+
+const mapErrorCode = (status: number): SellerOverviewErrorCode => {
+  if (status === 401) return "UNAUTHORIZED";
+  if (status === 403) return "FORBIDDEN";
+  return "SERVER_ERROR";
+};
+
+/**
+ * Fetches the signed-in approved seller's live overview metrics, chart data,
+ * recent orders, and top listings from the Express backend.
+ */
+export const getSellerOverview = async (): Promise<SellerOverviewResult> => {
+  const baseUrl = process.env.BASE_API_URL;
+
+  if (!baseUrl) {
+    return {
+      success: false,
+      code: "CONFIG_ERROR",
+      message: "Dashboard service is not configured. Please try again later.",
+    };
+  }
+
+  const requestHeaders = await headers();
+  const cookie = requestHeaders.get("cookie");
+
+  if (!cookie) {
+    return {
+      success: false,
+      code: "UNAUTHORIZED",
+      message: "Please sign in to view your seller dashboard.",
+    };
+  }
+
+  try {
+    const res = await fetch(`${baseUrl}/api/dashboard/seller/overview`, {
+      headers: { cookie },
+      cache: "no-store",
+    });
+
+    const body = (await res.json().catch(() => null)) as OverviewEnvelope | null;
+
+    if (!res.ok || !body?.success || !body.data) {
+      return {
+        success: false,
+        code: mapErrorCode(res.status),
+        message:
+          body?.message ??
+          "Could not load your seller dashboard. Please try again.",
+      };
+    }
+
+    return {
+      success: true,
+      data: normalizeOverview(body.data),
+    };
+  } catch (error) {
+    console.error("getSellerOverview error", error);
+    return {
+      success: false,
+      code: "NETWORK_ERROR",
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+};

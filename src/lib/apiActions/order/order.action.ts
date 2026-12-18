@@ -272,3 +272,260 @@ export const getMyOrders = async (
     };
   }
 };
+
+export type SellerOrderUpdateStatus = "confirmed" | "cancelled" | "shipped";
+
+export type SellerErrorCode =
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
+  | "INVALID_INPUT"
+  | "NOT_FOUND"
+  | "CONFLICT"
+  | "CONFIG_ERROR"
+  | "NETWORK_ERROR"
+  | "SERVER_ERROR";
+
+/** Seller-facing order row returned by GET /api/v1/orders/seller-sales. */
+export interface SellerSale {
+  orderId: string;
+  listingId: string;
+  listingTitle: string;
+  listingImage: string | null;
+  buyerId: string;
+  buyerName: string;
+  buyerPhone: string;
+  shippingAddress: string;
+  deliveryNote: string;
+  itemPrice: number;
+  deliveryFee: number;
+  totalAmount: number;
+  status: MyOrderStatus;
+  paymentStatus: MyOrderPaymentStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SellerSalesSummary {
+  totalSales: number;
+  pendingOrders: number;
+  completedOrders: number;
+  revenue: number;
+}
+
+export interface SellerSalesFilters {
+  status?: string;
+  page?: number;
+  limit?: number;
+}
+
+export type SellerSalesResult =
+  | {
+      success: true;
+      orders: SellerSale[];
+      summary: SellerSalesSummary;
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }
+  | {
+      success: false;
+      code: SellerErrorCode;
+      message: string;
+    };
+
+interface SellerSalesEnvelope {
+  success?: boolean;
+  message?: string;
+  data?: {
+    orders?: SellerSale[];
+    summary?: Partial<SellerSalesSummary>;
+    total?: number;
+    page?: number;
+    limit?: number;
+    totalPages?: number;
+  };
+}
+
+const mapSellerErrorCode = (status: number): SellerErrorCode => {
+  if (status === 401) return "UNAUTHORIZED";
+  if (status === 403) return "FORBIDDEN";
+  if (status === 404) return "NOT_FOUND";
+  if (status === 409) return "CONFLICT";
+  if (status === 400) return "INVALID_INPUT";
+  return "SERVER_ERROR";
+};
+
+/** Fetches the signed-in seller's incoming orders with server-side filtering/pagination. */
+export const getSellerSales = async (
+  filters: SellerSalesFilters = {},
+): Promise<SellerSalesResult> => {
+  const baseUrl = process.env.BASE_API_URL;
+
+  if (!baseUrl) {
+    return {
+      success: false,
+      code: "CONFIG_ERROR",
+      message: "Sales service is not configured. Please try again later.",
+    };
+  }
+
+  const requestHeaders = await headers();
+  const cookie = requestHeaders.get("cookie");
+
+  if (!cookie) {
+    return {
+      success: false,
+      code: "UNAUTHORIZED",
+      message: "Please sign in to view your sales.",
+    };
+  }
+
+  const params = new URLSearchParams();
+  if (filters.status) params.set("status", filters.status);
+  if (filters.page && filters.page > 1) {
+    params.set("page", String(filters.page));
+  }
+  if (filters.limit) params.set("limit", String(filters.limit));
+
+  const queryString = params.toString();
+
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/v1/orders/seller-sales${queryString ? `?${queryString}` : ""}`,
+      {
+        headers: { cookie },
+        cache: "no-store",
+      },
+    );
+
+    const body = (await res.json().catch(() => null)) as SellerSalesEnvelope | null;
+
+    if (!res.ok || !body?.success) {
+      return {
+        success: false,
+        code: mapSellerErrorCode(res.status),
+        message:
+          body?.message ?? "Could not load your sales. Please try again.",
+      };
+    }
+
+    const data = body.data;
+    const summary = data?.summary ?? {};
+
+    return {
+      success: true,
+      orders: Array.isArray(data?.orders) ? data.orders : [],
+      summary: {
+        totalSales: Number(summary.totalSales ?? 0) || 0,
+        pendingOrders: Number(summary.pendingOrders ?? 0) || 0,
+        completedOrders: Number(summary.completedOrders ?? 0) || 0,
+        revenue: Number(summary.revenue ?? 0) || 0,
+      },
+      total: data?.total ?? 0,
+      page: data?.page ?? 1,
+      limit: data?.limit ?? 10,
+      totalPages: data?.totalPages ?? 0,
+    };
+  } catch (error) {
+    console.error("getSellerSales error", error);
+    return {
+      success: false,
+      code: "NETWORK_ERROR",
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+};
+
+export type UpdateSellerOrderStatusResult =
+  | {
+      success: true;
+      message: string;
+      data: {
+        orderId: string;
+        status: MyOrderStatus;
+        paymentStatus: MyOrderPaymentStatus;
+        updatedAt: string;
+      };
+    }
+  | { success: false; code: SellerErrorCode; message: string };
+
+/** Updates one of the seller's own orders through an allowed status transition. */
+export const updateSellerOrderStatus = async (
+  orderId: string,
+  status: SellerOrderUpdateStatus,
+): Promise<UpdateSellerOrderStatusResult> => {
+  const baseUrl = process.env.BASE_API_URL;
+
+  if (!baseUrl) {
+    return {
+      success: false,
+      code: "CONFIG_ERROR",
+      message: "Orders service is not configured. Please try again later.",
+    };
+  }
+
+  if (!/^[a-f\d]{24}$/i.test(orderId)) {
+    return {
+      success: false,
+      code: "INVALID_INPUT",
+      message: "Invalid order id.",
+    };
+  }
+
+  const requestHeaders = await headers();
+  const cookie = requestHeaders.get("cookie");
+
+  if (!cookie) {
+    return {
+      success: false,
+      code: "UNAUTHORIZED",
+      message: "Please sign in to update order status.",
+    };
+  }
+
+  try {
+    const res = await fetch(`${baseUrl}/api/v1/orders/${orderId}/status`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        cookie,
+      },
+      body: JSON.stringify({ status }),
+      cache: "no-store",
+    });
+
+    const body = (await res.json().catch(() => null)) as ApiEnvelope<{
+      orderId?: string;
+      status?: MyOrderStatus;
+      paymentStatus?: MyOrderPaymentStatus;
+      updatedAt?: string;
+    }> | null;
+
+    if (!res.ok || !body?.success || !body.data) {
+      return {
+        success: false,
+        code: mapSellerErrorCode(res.status),
+        message: body?.message ?? "Could not update order status. Please try again.",
+      };
+    }
+
+    return {
+      success: true,
+      message: body.message ?? "Order status updated successfully",
+      data: {
+        orderId: body.data.orderId ?? orderId,
+        status: body.data.status ?? status,
+        paymentStatus: body.data.paymentStatus ?? "unpaid",
+        updatedAt: body.data.updatedAt ?? new Date().toISOString(),
+      },
+    };
+  } catch (error) {
+    console.error("updateSellerOrderStatus error", error);
+    return {
+      success: false,
+      code: "NETWORK_ERROR",
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+};

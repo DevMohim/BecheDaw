@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import type {
   Category,
   PublicListing,
-} from "@/lib/apiActions.ts/listing/listing.action";
+} from "@/lib/apiActions/listing/listing.action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {

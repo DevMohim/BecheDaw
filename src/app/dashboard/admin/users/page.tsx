@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { Ban, ShieldCheck, TriangleAlert, Users } from "lucide-react";
 
 import { auth } from "@/lib/auth";
-import { getUsers } from "@/lib/apiActions.ts/user/user.action";
+import { getUsers } from "@/lib/apiActions/user/user.action";
 import UsersTable from "@/components/dashboard/UsersTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

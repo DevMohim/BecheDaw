@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { Ban, Clock, ShieldCheck, TriangleAlert, Users } from "lucide-react";
 
 import { auth } from "@/lib/auth";
-import { getSellers } from "@/lib/apiActions.ts/user/user.action";
+import { getSellers } from "@/lib/apiActions/user/user.action";
 import SellersTable from "@/components/dashboard/SellersTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -100,8 +100,8 @@ export default async function AdminSellersPage({
               Couldn&apos;t load sellers
             </h2>
             <p className="mt-1 max-w-md text-sm text-[#64748B]">
-              We couldn&apos;t reach the seller service. Make sure the API server
-              is running, then refresh this page.
+              We couldn&apos;t reach the seller service. Make sure the API
+              server is running, then refresh this page.
             </p>
           </CardContent>
         </Card>

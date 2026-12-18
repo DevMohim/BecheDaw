@@ -2,10 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { CheckCircle2, Clock, Package, Star, TriangleAlert } from "lucide-react";
+import {
+  CheckCircle2,
+  Clock,
+  Package,
+  Star,
+  TriangleAlert,
+} from "lucide-react";
 
 import { auth } from "@/lib/auth";
-import { getAdminListings } from "@/lib/apiActions.ts/listing/listing.action";
+import { getAdminListings } from "@/lib/apiActions/listing/listing.action";
 import AdminListingsTable, {
   type ListingStatusFilter,
 } from "@/components/dashboard/AdminListingsTable";

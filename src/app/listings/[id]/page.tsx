@@ -16,7 +16,7 @@ import {
   getSingleListing,
   type ListingCondition,
   type ListingStatus,
-} from "@/lib/apiActions.ts/listing/listing.action";
+} from "@/lib/apiActions/listing/listing.action";
 import BuyNowDialog from "@/components/listings/BuyNowDialog";
 
 type Props = {

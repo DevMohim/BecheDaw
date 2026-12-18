@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TriangleAlert } from "lucide-react";
 
-import { getMyOrders } from "@/lib/apiActions.ts/order/order.action";
+import { getMyOrders } from "@/lib/apiActions/order/order.action";
 import OrdersBrowser from "@/components/dashboard/OrdersBrowser";
 import { RetryButton } from "@/components/shared/RetryButton";
 import { Card, CardContent } from "@/components/ui/card";

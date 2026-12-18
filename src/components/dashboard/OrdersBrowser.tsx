@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import type { MyOrder } from "@/lib/apiActions.ts/order/order.action";
+import type { MyOrder } from "@/lib/apiActions/order/order.action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,7 +39,10 @@ const STATUS_TABS: { value: string; label: string }[] = [
   { value: "refunded", label: "Refunded" },
 ];
 
-const ORDER_STATUS_META: Record<string, { label: string; variant: BadgeVariant }> = {
+const ORDER_STATUS_META: Record<
+  string,
+  { label: string; variant: BadgeVariant }
+> = {
   pending: { label: "Pending", variant: "pending" },
   confirmed: { label: "Confirmed", variant: "default" },
   shipped: { label: "Shipped", variant: "outline" },
@@ -48,7 +51,10 @@ const ORDER_STATUS_META: Record<string, { label: string; variant: BadgeVariant }
   refunded: { label: "Refunded", variant: "muted" },
 };
 
-const PAYMENT_STATUS_META: Record<string, { label: string; variant: BadgeVariant }> = {
+const PAYMENT_STATUS_META: Record<
+  string,
+  { label: string; variant: BadgeVariant }
+> = {
   unpaid: { label: "Unpaid", variant: "pending" },
   paid: { label: "Paid", variant: "default" },
   failed: { label: "Failed", variant: "destructive" },
@@ -110,11 +116,12 @@ function StatusBadge({
   kind: "order" | "payment";
   value: string;
 }) {
-  const meta =
-    (kind === "order" ? ORDER_STATUS_META[value] : PAYMENT_STATUS_META[value]) ?? {
-      label: value || "—",
-      variant: "outline" as BadgeVariant,
-    };
+  const meta = (kind === "order"
+    ? ORDER_STATUS_META[value]
+    : PAYMENT_STATUS_META[value]) ?? {
+    label: value || "—",
+    variant: "outline" as BadgeVariant,
+  };
 
   return <Badge variant={meta.variant}>{meta.label}</Badge>;
 }
@@ -146,10 +153,7 @@ function OrderThumb({
           sizeClass,
         )}
       >
-        <Package
-          className={large ? "h-6 w-6" : "h-5 w-5"}
-          aria-hidden="true"
-        />
+        <Package className={large ? "h-6 w-6" : "h-5 w-5"} aria-hidden="true" />
       </span>
     );
   }
@@ -233,7 +237,10 @@ function OrderDetails({ order }: { order: MyOrder }) {
         </dl>
       </section>
 
-      <section aria-labelledby="order-shipping-details-heading" className="space-y-2.5">
+      <section
+        aria-labelledby="order-shipping-details-heading"
+        className="space-y-2.5"
+      >
         <h3
           id="order-shipping-details-heading"
           className="font-heading text-sm font-semibold text-[#0F172A]"
@@ -650,8 +657,7 @@ export default function OrdersBrowser({
                       </p>
                       {order.condition ? (
                         <p className="mt-0.5 text-[11px] text-[#64748B]">
-                          {CONDITION_LABELS[order.condition] ??
-                            order.condition}
+                          {CONDITION_LABELS[order.condition] ?? order.condition}
                         </p>
                       ) : null}
                     </div>
@@ -713,7 +719,8 @@ export default function OrdersBrowser({
               <span className="font-semibold text-[#0F172A]">
                 {showingStart}
               </span>
-              –<span className="font-semibold text-[#0F172A]">{showingEnd}</span>{" "}
+              –
+              <span className="font-semibold text-[#0F172A]">{showingEnd}</span>{" "}
               of <span className="font-semibold text-[#0F172A]">{total}</span>{" "}
               {total === 1 ? "order" : "orders"}
             </p>

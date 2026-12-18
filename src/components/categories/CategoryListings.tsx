@@ -11,7 +11,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 
-import type { PublicListing } from "@/lib/apiActions.ts/listing/listing.action";
+import type { PublicListing } from "@/lib/apiActions/listing/listing.action";
 import { buildCategoryPath } from "@/lib/category-url";
 import { LISTING_SORT_OPTIONS, type ListingSort } from "@/lib/listing-sort";
 import { cn } from "@/lib/utils";
@@ -157,10 +157,7 @@ export function CategoryListings({
   return (
     <div ref={resultsRef} className="scroll-mt-24">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p
-          aria-live="polite"
-          className="text-sm text-[#64748B]"
-        >
+        <p aria-live="polite" className="text-sm text-[#64748B]">
           {isPending ? (
             <span className="inline-flex items-center gap-1.5 font-medium text-[#16A34A]">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

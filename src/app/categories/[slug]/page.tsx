@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ChevronRight, TriangleAlert } from "lucide-react";
 
-import { getCategoryBySlug } from "@/lib/apiActions.ts/category/category.action";
-import { getPublicListings } from "@/lib/apiActions.ts/listing/listing.action";
+import { getCategoryBySlug } from "@/lib/apiActions/category/category.action";
+import { getPublicListings } from "@/lib/apiActions/listing/listing.action";
 import { parseListingSort } from "@/lib/listing-sort";
 import { CategoryListings } from "@/components/categories/CategoryListings";
 import { CategoryGlyph } from "@/components/categories/category-icons";
@@ -229,10 +229,7 @@ export default async function CategoryPage({
           </div>
         </header>
 
-        <section
-          aria-label={`${category.name} listings`}
-          className="mt-7"
-        >
+        <section aria-label={`${category.name} listings`} className="mt-7">
           {listingsResult === null ? (
             <Card>
               <CardContent className="flex flex-col items-center px-6 py-14 text-center">

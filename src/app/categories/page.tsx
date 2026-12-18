@@ -8,7 +8,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
-import { getCategoriesOverview } from "@/lib/apiActions.ts/category/category.action";
+import { getCategoriesOverview } from "@/lib/apiActions/category/category.action";
 import { CategoryCard } from "@/components/categories/CategoryCard";
 import { RetryButton } from "@/components/shared/RetryButton";
 import { Button } from "@/components/ui/button";

@@ -4,7 +4,7 @@ import { TriangleAlert } from "lucide-react";
 import {
   getCategories,
   getPublicListings,
-} from "@/lib/apiActions.ts/listing/listing.action";
+} from "@/lib/apiActions/listing/listing.action";
 import ListingsBrowser from "@/components/listings/ListingsBrowser";
 import { Card, CardContent } from "@/components/ui/card";
 
