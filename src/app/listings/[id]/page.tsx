@@ -9,7 +9,6 @@ import {
   MapPin,
   Share2,
   ShieldCheck,
-  ShoppingBag,
   Star,
 } from "lucide-react";
 import {
@@ -18,6 +17,7 @@ import {
   type ListingCondition,
   type ListingStatus,
 } from "@/lib/apiActions.ts/listing/listing.action";
+import BuyNowDialog from "@/components/listings/BuyNowDialog";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -207,11 +207,11 @@ const ListingDetailsPage = async ({ params }: Props) => {
                 {categoryName}
               </span>
 
-              <h1 className="font-(family-name:--font-heading) text-2xl font-bold leading-tight text-[#0F172A] sm:text-3xl">
+              <h1 className="font-heading text-2xl font-bold leading-tight text-[#0F172A] sm:text-3xl">
                 {listing.title}
               </h1>
 
-              <p className="font-(family-name:--font-heading) text-3xl font-bold text-[#16A34A]">
+              <p className="font-heading text-3xl font-bold text-[#16A34A]">
                 <span className="mr-1">৳</span>
                 {priceFormatter.format(Number(listing.price))}
               </p>
@@ -234,13 +234,15 @@ const ListingDetailsPage = async ({ params }: Props) => {
 
             {/* Actions */}
             <div className="flex flex-col gap-3 sm:flex-row">
-              <button
-                type="button"
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-6 py-3.5 font-semibold text-white shadow-sm transition hover:bg-[#15803D]"
-              >
-                <ShoppingBag className="h-5 w-5" />
-                Buy Now
-              </button>
+              <BuyNowDialog
+                listing={{
+                  id: listingId,
+                  title: listing.title,
+                  image: listing.images[0] ?? null,
+                  price: Number(listing.price),
+                  condition: listing.condition,
+                }}
+              />
 
               <button
                 type="button"
@@ -266,14 +268,14 @@ const ListingDetailsPage = async ({ params }: Props) => {
                       />
                     </div>
                   ) : (
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#16A34A]/10 font-(family-name:--font-heading) text-lg font-bold text-[#15803D]">
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#16A34A]/10 font-heading text-lg font-bold text-[#15803D]">
                       {seller.name.charAt(0).toUpperCase()}
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-(family-name:--font-heading) font-semibold text-[#0F172A]">
+                      <p className="font-heading font-semibold text-[#0F172A]">
                         {seller.name}
                       </p>
                       {seller.isVerified && (
@@ -314,7 +316,7 @@ const ListingDetailsPage = async ({ params }: Props) => {
 
             {/* Key specifications */}
             <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-sm">
-              <h2 className="mb-4 font-(family-name:--font-heading) text-base font-semibold text-[#0F172A]">
+              <h2 className="mb-4 font-heading text-base font-semibold text-[#0F172A]">
                 Key Specifications
               </h2>
               <dl className="grid grid-cols-2 gap-4 text-sm">
@@ -343,7 +345,7 @@ const ListingDetailsPage = async ({ params }: Props) => {
 
         {/* Description */}
         <section className="mt-12 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-8">
-          <h2 className="font-(family-name:--font-heading) text-lg font-semibold text-[#0F172A]">
+          <h2 className="font-heading text-lg font-semibold text-[#0F172A]">
             Description
           </h2>
           <p className="mt-4 whitespace-pre-line leading-relaxed">
@@ -355,7 +357,7 @@ const ListingDetailsPage = async ({ params }: Props) => {
         {related.length > 0 && (
           <section className="mt-16">
             <div className="mb-6 flex items-end justify-between">
-              <h2 className="font-(family-name:--font-heading) text-xl font-bold text-[#0F172A] sm:text-2xl">
+              <h2 className="font-heading text-xl font-bold text-[#0F172A] sm:text-2xl">
                 Related Listings
               </h2>
               <Link
@@ -395,10 +397,10 @@ const ListingDetailsPage = async ({ params }: Props) => {
                   </div>
 
                   <div className="flex flex-1 flex-col gap-2 p-4">
-                    <h3 className="line-clamp-2 min-h-10 font-(family-name:--font-heading) font-semibold leading-snug text-[#0F172A]">
+                    <h3 className="line-clamp-2 min-h-10 font-heading font-semibold leading-snug text-[#0F172A]">
                       {item.title}
                     </h3>
-                    <p className="font-(family-name:--font-heading) text-lg font-bold text-[#16A34A]">
+                    <p className="font-heading text-lg font-bold text-[#16A34A]">
                       ৳ {priceFormatter.format(Number(item.price))}
                     </p>
                     <p className="mt-auto flex items-center gap-1.5 text-sm">
