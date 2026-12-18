@@ -123,3 +123,152 @@ export const startCheckout = async (
     };
   }
 };
+
+export type MyOrderStatus =
+  | "pending"
+  | "confirmed"
+  | "shipped"
+  | "delivered"
+  | "cancelled"
+  | "refunded";
+
+export type MyOrderPaymentStatus = "unpaid" | "paid" | "failed" | "refunded";
+
+/** Buyer-facing order row returned by GET /api/v1/orders/my-orders. */
+export interface MyOrder {
+  orderId: string;
+  listingId: string;
+  listingTitle: string;
+  listingImage: string | null;
+  condition: string | null;
+  sellerId: string;
+  sellerName: string;
+  itemPrice: number;
+  deliveryFee: number;
+  totalAmount: number;
+  status: MyOrderStatus;
+  paymentStatus: MyOrderPaymentStatus;
+  buyerName: string;
+  buyerPhone: string;
+  shippingAddress: string;
+  deliveryNote: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MyOrdersFilters {
+  status?: string;
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+export type MyOrdersResult =
+  | {
+      success: true;
+      orders: MyOrder[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }
+  | {
+      success: false;
+      code: "UNAUTHORIZED" | "CONFIG_ERROR" | "NETWORK_ERROR" | "SERVER_ERROR";
+      message: string;
+    };
+
+interface MyOrdersEnvelope {
+  success?: boolean;
+  message?: string;
+  data?: {
+    orders?: MyOrder[];
+    total?: number;
+    page?: number;
+    limit?: number;
+    totalPages?: number;
+  };
+}
+
+/** Fetches the signed-in buyer's orders with server-side filter/search/pagination. */
+export const getMyOrders = async (
+  filters: MyOrdersFilters = {},
+): Promise<MyOrdersResult> => {
+  const baseUrl = process.env.BASE_API_URL;
+
+  if (!baseUrl) {
+    return {
+      success: false,
+      code: "CONFIG_ERROR",
+      message: "Orders service is not configured. Please try again later.",
+    };
+  }
+
+  const requestHeaders = await headers();
+  const cookie = requestHeaders.get("cookie");
+
+  if (!cookie) {
+    return {
+      success: false,
+      code: "UNAUTHORIZED",
+      message: "Please sign in to view your orders.",
+    };
+  }
+
+  const params = new URLSearchParams();
+  if (filters.status) params.set("status", filters.status);
+  if (filters.q?.trim()) params.set("q", filters.q.trim().slice(0, 100));
+  if (filters.page && filters.page > 1) {
+    params.set("page", String(filters.page));
+  }
+  if (filters.limit) params.set("limit", String(filters.limit));
+
+  const queryString = params.toString();
+
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/v1/orders/my-orders${queryString ? `?${queryString}` : ""}`,
+      {
+        headers: { cookie },
+        cache: "no-store",
+      },
+    );
+
+    const body = (await res.json().catch(() => null)) as MyOrdersEnvelope | null;
+
+    if (!res.ok || !body?.success) {
+      if (res.status === 401) {
+        return {
+          success: false,
+          code: "UNAUTHORIZED",
+          message: body?.message ?? "Please sign in to view your orders.",
+        };
+      }
+
+      return {
+        success: false,
+        code: "SERVER_ERROR",
+        message:
+          body?.message ?? "Could not load your orders. Please try again.",
+      };
+    }
+
+    const data = body.data;
+
+    return {
+      success: true,
+      orders: Array.isArray(data?.orders) ? data.orders : [],
+      total: data?.total ?? 0,
+      page: data?.page ?? 1,
+      limit: data?.limit ?? 10,
+      totalPages: data?.totalPages ?? 0,
+    };
+  } catch (error) {
+    console.error("getMyOrders error", error);
+    return {
+      success: false,
+      code: "NETWORK_ERROR",
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+};

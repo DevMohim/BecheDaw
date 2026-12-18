@@ -48,9 +48,11 @@ function SheetContent({
   className,
   children,
   side = "right",
+  closeLabel = "Close menu",
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left";
+  closeLabel?: string;
 }) {
   return (
     <SheetPortal>
@@ -71,7 +73,7 @@ function SheetContent({
         {children}
         <SheetPrimitive.Close
           className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center rounded-xl text-[#64748B] transition-colors hover:bg-[#F8FAFC] hover:text-[#0F172A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/40"
-          aria-label="Close menu"
+          aria-label={closeLabel}
         >
           <X className="h-5 w-5" />
         </SheetPrimitive.Close>

@@ -77,7 +77,7 @@ function getNavItems(role: UserRole, sellerStatus?: string | null): NavItem[] {
 
   return [
     { label: "Overview", href: "/dashboard/user", icon: LayoutDashboard, exact: true },
-    { label: "My Orders", href: "/dashboard/user/orders", icon: ShoppingBag },
+    { label: "My Orders", href: "/dashboard/orders", icon: ShoppingBag },
     { label: "Wishlist", href: "/dashboard/user/wishlist", icon: Bookmark },
     { label: "My Reviews", href: "/dashboard/user/reviews", icon: Star },
     { label: "Become a Seller", href: "/dashboard/user/become-seller", icon: Store },

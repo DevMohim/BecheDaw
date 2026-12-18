@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CircleCheckBig, LayoutDashboard, Search } from "lucide-react";
+import { CircleCheckBig, ClipboardList, Search } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Payment successful",
@@ -39,11 +39,11 @@ export default async function PaymentSuccessPage({
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Link
-            href="/dashboard/user"
+            href="/dashboard/orders"
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#15803D] focus-visible:ring-2 focus-visible:ring-[#16A34A]/40 focus-visible:ring-offset-2 focus-visible:outline-none"
           >
-            <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
-            Go to dashboard
+            <ClipboardList className="h-4 w-4" aria-hidden="true" />
+            View my orders
           </Link>
 
           <Link
