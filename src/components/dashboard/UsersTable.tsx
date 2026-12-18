@@ -367,7 +367,7 @@ export default function UsersTable({
           <>
             {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[880px] text-left text-sm">
+              <table className="w-full min-w-220 text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] tracking-wide text-[#64748B] uppercase">
                     <th className="px-5 py-3 font-semibold">User</th>
@@ -403,7 +403,7 @@ export default function UsersTable({
                       </td>
                       <td className="px-5 py-4 text-xs text-[#475569]">
                         <p className="whitespace-nowrap">{user.phone || "—"}</p>
-                        <p className="mt-0.5 max-w-[220px] truncate text-[#64748B]">
+                        <p className="mt-0.5 max-w-55 truncate text-[#64748B]">
                           {user.address || "—"}
                         </p>
                       </td>
@@ -607,7 +607,7 @@ export default function UsersTable({
       {/* Confirmation modal */}
       {confirmTarget && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+          className="fixed inset-0 z-60 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="user-confirm-title"

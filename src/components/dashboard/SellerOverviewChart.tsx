@@ -166,7 +166,7 @@ export default function SellerOverviewChart({
       </div>
 
       {!hasActivity ? (
-        <div className="flex h-[280px] flex-col items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-4 text-center">
+        <div className="flex h-70 flex-col items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-4 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#16A34A]/10 text-[#16A34A]">
             <BarChart3 className="h-6 w-6" aria-hidden="true" />
           </span>
@@ -181,7 +181,7 @@ export default function SellerOverviewChart({
         </div>
       ) : (
         <div
-          className="h-[280px] w-full min-w-0"
+          className="h-70 w-full min-w-0"
           role="img"
           aria-label={`${range === "daily" ? "Last 7 days" : "Monthly"} revenue and orders chart`}
         >

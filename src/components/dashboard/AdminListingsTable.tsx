@@ -267,7 +267,7 @@ function ListingDetail({ listing }: { listing: AdminListing }) {
               key={`${url}-${index}`}
               className={cn(
                 "relative overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]",
-                index === 0 ? "col-span-2 aspect-[16/10]" : "aspect-square",
+                index === 0 ? "col-span-2 aspect-16/10" : "aspect-square",
               )}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -285,7 +285,7 @@ function ListingDetail({ listing }: { listing: AdminListing }) {
           ))}
         </div>
       ) : (
-        <div className="flex aspect-[16/9] items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8]">
+        <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8]">
           <Package className="h-8 w-8" />
         </div>
       )}
@@ -672,7 +672,7 @@ export default function AdminListingsTable({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1040px] text-left text-sm">
+            <table className="w-full min-w-260 text-left text-sm">
               <thead>
                 <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] tracking-wide text-[#64748B] uppercase">
                   <th className="px-5 py-3 font-semibold">Listing</th>
@@ -698,19 +698,19 @@ export default function AdminListingsTable({
                       <div className="flex items-center gap-3">
                         <ListingThumb listing={listing} />
                         <div className="min-w-0">
-                          <p className="max-w-[200px] truncate font-semibold text-[#0F172A]">
+                          <p className="max-w-50 truncate font-semibold text-[#0F172A]">
                             {listing.title}
                           </p>
                           <p className="mt-0.5 flex items-center gap-1 text-xs text-[#64748B]">
                             <MapPin className="h-3 w-3 shrink-0" />
-                            <span className="max-w-[180px] truncate">
+                            <span className="max-w-45 truncate">
                               {listing.location}
                             </span>
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td className="max-w-[180px] px-5 py-4">
+                    <td className="max-w-45 px-5 py-4">
                       <p className="truncate text-sm font-medium text-[#0F172A]">
                         {listing.sellerName}
                       </p>
@@ -793,7 +793,7 @@ export default function AdminListingsTable({
       {/* Confirmation modal */}
       {confirmTarget && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+          className="fixed inset-0 z-60 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="listing-confirm-title"

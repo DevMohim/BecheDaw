@@ -193,7 +193,7 @@ function RecentOrdersCard({ orders }: { orders: SellerOverviewRecentOrder[] }) {
           <div className="mt-4 border-t border-[#E2E8F0]">
             {/* Desktop mini table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[520px] border-collapse text-left">
+              <table className="w-full min-w-130 border-collapse text-left">
                 <thead>
                   <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-semibold tracking-wide text-[#64748B] uppercase">
                     <th className="px-5 py-2.5">Listing</th>
@@ -563,7 +563,7 @@ export default async function SellerDashboardPage() {
                   {HintIcon ? (
                     <HintIcon className="h-3.5 w-3.5" aria-hidden="true" />
                   ) : null}
-                  <span className="min-w-0 break-words">{card.hint}</span>
+                  <span className="min-w-0 wrap-break-word">{card.hint}</span>
                 </p>
               </CardContent>
             </Card>

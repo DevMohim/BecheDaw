@@ -560,7 +560,7 @@ export default function SellerSalesBrowser({
           <Card className="hidden md:block">
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[980px] border-collapse text-left">
+                <table className="w-full min-w-245 border-collapse text-left">
                   <thead>
                     <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-semibold tracking-wide text-[#64748B] uppercase">
                       <th className="px-3 py-3">Listing</th>

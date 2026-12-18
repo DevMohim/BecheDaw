@@ -408,7 +408,7 @@ export default function SellersTable({
           <>
             {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[880px] text-left text-sm">
+              <table className="w-full min-w-220 text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] tracking-wide text-[#64748B] uppercase">
                     <th className="px-5 py-3 font-semibold">Seller</th>
@@ -443,7 +443,7 @@ export default function SellersTable({
                           </div>
                         </div>
                       </td>
-                      <td className="max-w-[220px] px-5 py-4">
+                      <td className="max-w-55 px-5 py-4">
                         <p className="truncate font-medium text-[#0F172A]">
                           {seller.businessName || "—"}
                         </p>
@@ -455,7 +455,7 @@ export default function SellersTable({
                         <p className="whitespace-nowrap">
                           {seller.phone || "—"}
                         </p>
-                        <p className="mt-0.5 max-w-[160px] truncate text-[#64748B]">
+                        <p className="mt-0.5 max-w-40 truncate text-[#64748B]">
                           {seller.address || "—"}
                         </p>
                       </td>
@@ -678,7 +678,7 @@ export default function SellersTable({
       {/* Confirmation modal */}
       {confirmTarget && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+          className="fixed inset-0 z-60 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="seller-confirm-title"
