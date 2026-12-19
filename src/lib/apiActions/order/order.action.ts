@@ -529,3 +529,200 @@ export const updateSellerOrderStatus = async (
     };
   }
 };
+
+export interface AdminOrderPayment {
+  transactionId: string;
+  method: string;
+  status: string;
+  amount: number;
+  paidAt: string;
+  createdAt: string;
+}
+
+/** Admin-facing order row returned by GET /api/v1/orders/admin. */
+export interface AdminOrder {
+  orderId: string;
+  listingId: string;
+  listingTitle: string;
+  listingImage: string | null;
+  buyerId: string;
+  buyerName: string;
+  buyerEmail: string;
+  buyerPhone: string;
+  shippingAddress: string;
+  deliveryNote: string;
+  sellerId: string;
+  sellerName: string;
+  sellerEmail: string;
+  sellerBusinessName: string;
+  sellerPhone: string;
+  itemPrice: number;
+  deliveryFee: number;
+  totalAmount: number;
+  status: MyOrderStatus;
+  paymentStatus: MyOrderPaymentStatus;
+  payment: AdminOrderPayment | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminOrdersSummary {
+  totalOrders: number;
+  pendingOrders: number;
+  confirmedOrders: number;
+  shippedOrders: number;
+  deliveredOrders: number;
+  cancelledOrders: number;
+  refundedOrders: number;
+  paidOrders: number;
+  unpaidOrders: number;
+  platformRevenue: number;
+}
+
+export interface AdminOrdersFilters {
+  q?: string;
+  status?: string;
+  paymentStatus?: string;
+  page?: number;
+  limit?: number;
+}
+
+export type AdminOrdersResult =
+  | {
+      success: true;
+      orders: AdminOrder[];
+      summary: AdminOrdersSummary;
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }
+  | {
+      success: false;
+      code:
+        | "UNAUTHORIZED"
+        | "FORBIDDEN"
+        | "CONFIG_ERROR"
+        | "NETWORK_ERROR"
+        | "SERVER_ERROR";
+      message: string;
+    };
+
+interface AdminOrdersEnvelope {
+  success?: boolean;
+  message?: string;
+  data?: {
+    orders?: AdminOrder[];
+    summary?: Partial<AdminOrdersSummary>;
+    total?: number;
+    page?: number;
+    limit?: number;
+    totalPages?: number;
+  };
+}
+
+const mapAdminOrderErrorCode = (
+  status: number,
+): "UNAUTHORIZED" | "FORBIDDEN" | "SERVER_ERROR" => {
+  if (status === 401) return "UNAUTHORIZED";
+  if (status === 403) return "FORBIDDEN";
+  return "SERVER_ERROR";
+};
+
+const adminCount = (value: unknown): number => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.max(0, Math.trunc(parsed)) : 0;
+};
+
+/** Fetches platform-wide orders for admins with server-side search/filter/pagination. */
+export const getAdminOrders = async (
+  filters: AdminOrdersFilters = {},
+): Promise<AdminOrdersResult> => {
+  const baseUrl = process.env.BASE_API_URL;
+
+  if (!baseUrl) {
+    return {
+      success: false,
+      code: "CONFIG_ERROR",
+      message: "Orders service is not configured. Please try again later.",
+    };
+  }
+
+  const requestHeaders = await headers();
+  const cookie = requestHeaders.get("cookie");
+
+  if (!cookie) {
+    return {
+      success: false,
+      code: "UNAUTHORIZED",
+      message: "Please sign in to view platform orders.",
+    };
+  }
+
+  const params = new URLSearchParams();
+  if (filters.q?.trim()) params.set("q", filters.q.trim().slice(0, 100));
+  if (filters.status) params.set("status", filters.status);
+  if (filters.paymentStatus) {
+    params.set("paymentStatus", filters.paymentStatus);
+  }
+  if (filters.page && filters.page > 1) {
+    params.set("page", String(filters.page));
+  }
+  if (filters.limit) params.set("limit", String(filters.limit));
+
+  const queryString = params.toString();
+
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/v1/orders/admin${queryString ? `?${queryString}` : ""}`,
+      {
+        headers: { cookie },
+        cache: "no-store",
+      },
+    );
+
+    const body = (await res
+      .json()
+      .catch(() => null)) as AdminOrdersEnvelope | null;
+
+    if (!res.ok || !body?.success || !body.data) {
+      return {
+        success: false,
+        code: mapAdminOrderErrorCode(res.status),
+        message:
+          body?.message ?? "Could not load platform orders. Please try again.",
+      };
+    }
+
+    const data = body.data;
+    const rawSummary = data.summary ?? {};
+
+    return {
+      success: true,
+      orders: Array.isArray(data.orders) ? data.orders : [],
+      summary: {
+        totalOrders: adminCount(rawSummary.totalOrders),
+        pendingOrders: adminCount(rawSummary.pendingOrders),
+        confirmedOrders: adminCount(rawSummary.confirmedOrders),
+        shippedOrders: adminCount(rawSummary.shippedOrders),
+        deliveredOrders: adminCount(rawSummary.deliveredOrders),
+        cancelledOrders: adminCount(rawSummary.cancelledOrders),
+        refundedOrders: adminCount(rawSummary.refundedOrders),
+        paidOrders: adminCount(rawSummary.paidOrders),
+        unpaidOrders: adminCount(rawSummary.unpaidOrders),
+        platformRevenue: Math.max(0, Number(rawSummary.platformRevenue ?? 0) || 0),
+      },
+      total: adminCount(data.total),
+      page: Math.max(1, adminCount(data.page) || 1),
+      limit: Math.max(1, adminCount(data.limit) || 10),
+      totalPages: adminCount(data.totalPages),
+    };
+  } catch (error) {
+    console.error("getAdminOrders error", error);
+    return {
+      success: false,
+      code: "NETWORK_ERROR",
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+};
