@@ -305,6 +305,54 @@ export const getPublicListings = async (
   }
 };
 
+export type FeaturedListingsResult =
+  | { status: "ok"; data: PublicListing[] }
+  | { status: "error" };
+
+const MAX_FEATURED_LIMIT = 48;
+
+/**
+ * Public featured listings for the home page. The backend already restricts
+ * results to approved/active listings and applies the `featured=true` filter,
+ * limit and newest-first sort in MongoDB.
+ */
+export const getFeaturedListings = async (
+  limit = 8,
+): Promise<FeaturedListingsResult> => {
+  const baseUrl = process.env.BASE_API_URL;
+  if (!baseUrl) {
+    console.error("BASE_API_URL is not configured");
+    return { status: "error" };
+  }
+
+  const safeLimit = Math.min(Math.max(1, Math.floor(limit)), MAX_FEATURED_LIMIT);
+
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/v1/listings?featured=true&limit=${safeLimit}&sort=newest`,
+      { cache: "no-store" },
+    );
+
+    if (!res.ok) {
+      throw new Error(`Get featured listings api responded with ${res.status}`);
+    }
+
+    const body = (await res.json()) as {
+      success?: boolean;
+      data?: RawListing[];
+    };
+
+    if (!body.success || !Array.isArray(body.data)) {
+      throw new Error("Get featured listings api returned an invalid response");
+    }
+
+    return { status: "ok", data: body.data.map(toPublicListing) };
+  } catch (err) {
+    console.log("get featured listings error", err);
+    return { status: "error" };
+  }
+};
+
 export interface AdminListing {
   _id: string;
   title: string;
