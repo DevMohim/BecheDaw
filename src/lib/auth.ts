@@ -49,6 +49,34 @@ export const auth = betterAuth({
         required: false,
         input: true,
       },
+      phone: {
+        type: "string",
+        required: false,
+        input: true,
+        validator: {
+          input: z
+            .string()
+            .trim()
+            .max(20, "Phone number must be 20 characters or fewer.")
+            .refine(
+              (value) =>
+                value === "" ||
+                /^(?:\+?880|0)1[3-9]\d{8}$/.test(value.replace(/[\s-]/g, "")),
+              "Please enter a valid phone number.",
+            ),
+        },
+      },
+      address: {
+        type: "string",
+        required: false,
+        input: true,
+        validator: {
+          input: z
+            .string()
+            .trim()
+            .max(200, "Address must be 200 characters or fewer."),
+        },
+      },
     },
   },
   databaseHooks: {

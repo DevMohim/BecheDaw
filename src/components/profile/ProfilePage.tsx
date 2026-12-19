@@ -11,9 +11,11 @@ import { ProfileForm } from "./ProfileForm";
 export async function ProfilePage({
   title = "My Profile",
   description = "Manage your personal details and profile photo.",
+  variant = "default",
 }: {
   title?: string;
   description?: string;
+  variant?: "default" | "seller";
 }) {
   const session = await auth.api.getSession({ headers: await headers() });
 
@@ -25,6 +27,10 @@ export async function ProfilePage({
     role?: string | null;
     sellerStatus?: string | null;
     createdAt?: string | Date | null;
+    phone?: string | null;
+    address?: string | null;
+    businessName?: string | null;
+    businessDescription?: string | null;
   };
 
   const rawCreatedAt = sessionUser.createdAt;
@@ -51,7 +57,12 @@ export async function ProfilePage({
           role: sessionUser.role ?? "user",
           sellerStatus: sessionUser.sellerStatus ?? null,
           createdAt,
+          phone: sessionUser.phone ?? "",
+          address: sessionUser.address ?? "",
+          businessName: sessionUser.businessName ?? "",
+          businessDescription: sessionUser.businessDescription ?? "",
         }}
+        variant={variant}
       />
     </div>
   );

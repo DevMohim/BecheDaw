@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Loader2, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Camera, Loader2, RotateCcw, Save, Store, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { authClient, useSession } from "@/lib/auth-client";
@@ -17,7 +17,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { FieldError, TextField, fieldClassName } from "@/components/ui/text-field";
+import {
+  FieldError,
+  FieldLabel,
+  TextField,
+  fieldClassName,
+} from "@/components/ui/text-field";
 import UserAvatar from "@/components/shared/UserAvatar";
 import {
   normalizeRole,
@@ -31,6 +36,7 @@ const ALLOWED_IMAGE_TYPES = [
   "image/png",
   "image/webp",
 ] as const;
+const PHONE_PATTERN = /^(?:\+?880|0)1[3-9]\d{8}$/;
 
 const SELLER_STATUS_META: Record<
   string,
@@ -41,6 +47,8 @@ const SELLER_STATUS_META: Record<
   rejected: { label: "Application rejected", variant: "destructive" },
 };
 
+export type ProfilePageVariant = "default" | "seller";
+
 export interface ProfileFormUser {
   name: string;
   email: string;
@@ -48,7 +56,20 @@ export interface ProfileFormUser {
   role: string;
   sellerStatus: string | null;
   createdAt: string | null;
+  phone: string;
+  address: string;
+  businessName: string;
+  businessDescription: string;
 }
+
+type ProfileField =
+  | "name"
+  | "phone"
+  | "address"
+  | "businessName"
+  | "businessDescription";
+
+type ProfileFieldErrors = Partial<Record<ProfileField, string>>;
 
 function formatJoinedDate(value: string | null) {
   if (!value) return "—";
@@ -61,18 +82,47 @@ function formatJoinedDate(value: string | null) {
   }).format(date);
 }
 
-export function ProfileForm({ user }: { user: ProfileFormUser }) {
+function normalizePhone(value: string) {
+  return value.replace(/[\s-]/g, "");
+}
+
+export function ProfileForm({
+  user,
+  variant = "default",
+}: {
+  user: ProfileFormUser;
+  variant?: ProfilePageVariant;
+}) {
   const router = useRouter();
   const { refetch } = useSession();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isSellerProfile = variant === "seller";
+
+  const initialPhone = normalizePhone(user.phone);
 
   const [savedName, setSavedName] = useState(user.name);
   const [savedImage, setSavedImage] = useState<string | null>(user.image);
+  const [savedPhone, setSavedPhone] = useState(initialPhone);
+  const [savedAddress, setSavedAddress] = useState(user.address.trim());
+  const [savedBusinessName, setSavedBusinessName] = useState(
+    user.businessName.trim(),
+  );
+  const [savedBusinessDescription, setSavedBusinessDescription] = useState(
+    user.businessDescription.trim(),
+  );
+
   const [name, setName] = useState(user.name);
+  const [phone, setPhone] = useState(initialPhone);
+  const [address, setAddress] = useState(user.address);
+  const [businessName, setBusinessName] = useState(user.businessName);
+  const [businessDescription, setBusinessDescription] = useState(
+    user.businessDescription,
+  );
+
   const [preview, setPreview] = useState<string | null>(user.image);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imageRemoved, setImageRemoved] = useState(false);
-  const [nameError, setNameError] = useState<string>();
+  const [fieldErrors, setFieldErrors] = useState<ProfileFieldErrors>({});
   const [imageError, setImageError] = useState<string>();
   const [isSaving, setIsSaving] = useState(false);
 
@@ -91,13 +141,52 @@ export function ProfileForm({ user }: { user: ProfileFormUser }) {
   }, [preview]);
 
   const trimmedName = name.trim();
-  const hasChanges = useMemo(
-    () =>
+  const normalizedPhone = normalizePhone(phone);
+  const trimmedAddress = address.trim();
+  const trimmedBusinessName = businessName.trim();
+  const trimmedBusinessDescription = businessDescription.trim();
+
+  const hasChanges = useMemo(() => {
+    if (
       trimmedName !== savedName ||
+      normalizedPhone !== savedPhone ||
+      trimmedAddress !== savedAddress ||
       selectedFile !== null ||
-      imageRemoved,
-    [trimmedName, savedName, selectedFile, imageRemoved],
-  );
+      imageRemoved
+    ) {
+      return true;
+    }
+
+    if (!isSellerProfile) return false;
+
+    return (
+      trimmedBusinessName !== savedBusinessName ||
+      trimmedBusinessDescription !== savedBusinessDescription
+    );
+  }, [
+    trimmedName,
+    savedName,
+    selectedFile,
+    imageRemoved,
+    isSellerProfile,
+    normalizedPhone,
+    savedPhone,
+    trimmedAddress,
+    savedAddress,
+    trimmedBusinessName,
+    savedBusinessName,
+    trimmedBusinessDescription,
+    savedBusinessDescription,
+  ]);
+
+  const clearFieldError = (field: ProfileField) => {
+    setFieldErrors((previous) => {
+      if (!previous[field]) return previous;
+      const next = { ...previous };
+      delete next[field];
+      return next;
+    });
+  };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -132,29 +221,70 @@ export function ProfileForm({ user }: { user: ProfileFormUser }) {
   const handleReset = () => {
     if (isSaving) return;
     setName(savedName);
+    setPhone(savedPhone);
+    setAddress(savedAddress);
+    setBusinessName(savedBusinessName);
+    setBusinessDescription(savedBusinessDescription);
     setPreview(savedImage);
     setSelectedFile(null);
     setImageRemoved(false);
-    setNameError(undefined);
+    setFieldErrors({});
     setImageError(undefined);
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const validate = (): ProfileFieldErrors => {
+    const nextErrors: ProfileFieldErrors = {};
+
+    if (trimmedName.length < 2) {
+      nextErrors.name = "Full name must be at least 2 characters.";
+    } else if (trimmedName.length > 60) {
+      nextErrors.name = "Full name must be 60 characters or fewer.";
+    }
+
+    if (normalizedPhone && !PHONE_PATTERN.test(normalizedPhone)) {
+      nextErrors.phone =
+        "Enter a valid phone number, e.g. 01712345678 or +8801712345678.";
+    }
+
+    if (trimmedAddress.length > 200) {
+      nextErrors.address = "Address must be 200 characters or fewer.";
+    }
+
+    if (!isSellerProfile) return nextErrors;
+
+    if (!trimmedBusinessName) {
+      nextErrors.businessName = "Business name is required.";
+    } else if (
+      trimmedBusinessName.length < 2 ||
+      trimmedBusinessName.length > 80
+    ) {
+      nextErrors.businessName =
+        "Business name must be between 2 and 80 characters.";
+    }
+
+    if (!trimmedBusinessDescription) {
+      nextErrors.businessDescription = "Business description is required.";
+    } else if (trimmedBusinessDescription.length < 20) {
+      nextErrors.businessDescription =
+        "Business description must be at least 20 characters.";
+    } else if (trimmedBusinessDescription.length > 500) {
+      nextErrors.businessDescription =
+        "Business description must be 500 characters or fewer.";
+    }
+
+    return nextErrors;
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSaving) return;
 
-    if (trimmedName.length < 2) {
-      setNameError("Full name must be at least 2 characters.");
-      return;
-    }
+    const nextErrors = validate();
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
 
-    if (trimmedName.length > 60) {
-      setNameError("Full name must be 60 characters or fewer.");
-      return;
-    }
-
-    setNameError(undefined);
+    setImageError(undefined);
     setIsSaving(true);
 
     try {
@@ -173,12 +303,19 @@ export function ProfileForm({ user }: { user: ProfileFormUser }) {
       const { error } = await authClient.updateUser({
         name: trimmedName,
         image: nextImage,
+        phone: normalizedPhone,
+        address: trimmedAddress,
+        ...(isSellerProfile
+          ? {
+              businessName: trimmedBusinessName,
+              businessDescription: trimmedBusinessDescription,
+            }
+          : {}),
       });
 
       if (error) {
         toast.error("Could not update profile", {
-          description:
-            error.message || "Please try again in a moment.",
+          description: error.message || "Please try again in a moment.",
         });
         return;
       }
@@ -187,6 +324,18 @@ export function ProfileForm({ user }: { user: ProfileFormUser }) {
       setSavedImage(nextImage);
       setName(trimmedName);
       setPreview(nextImage);
+      setSavedPhone(normalizedPhone);
+      setPhone(normalizedPhone);
+      setSavedAddress(trimmedAddress);
+      setAddress(trimmedAddress);
+
+      if (isSellerProfile) {
+        setSavedBusinessName(trimmedBusinessName);
+        setBusinessName(trimmedBusinessName);
+        setSavedBusinessDescription(trimmedBusinessDescription);
+        setBusinessDescription(trimmedBusinessDescription);
+      }
+
       setSelectedFile(null);
       setImageRemoved(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -194,7 +343,9 @@ export function ProfileForm({ user }: { user: ProfileFormUser }) {
       await refetch?.();
       router.refresh();
       toast.success("Profile updated", {
-        description: "Your name and photo have been saved.",
+        description: isSellerProfile
+          ? "Your personal, contact, and business details have been saved."
+          : "Your name, photo, and contact details have been saved.",
       });
     } catch (error) {
       console.error("Profile update error", error);
@@ -290,26 +441,32 @@ export function ProfileForm({ user }: { user: ProfileFormUser }) {
 
       <form onSubmit={handleSubmit} noValidate>
         <CardHeader className="pb-4">
-          <CardTitle>Personal information</CardTitle>
+          <CardTitle>
+            {isSellerProfile
+              ? "Personal & business information"
+              : "Personal information"}
+          </CardTitle>
           <CardDescription>
-            Update how your name and photo appear across BecheDaw.
+            {isSellerProfile
+              ? "Manage how your seller account and business appear across BecheDaw."
+              : "Update your personal and contact details across BecheDaw."}
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="space-y-5">
+        <CardContent className="space-y-6">
           <div className="grid gap-5 sm:grid-cols-2">
             <TextField
               id="profile-name"
               label="Full name"
               value={name}
-              error={nameError}
-              maxLength={80}
+              error={fieldErrors.name}
+              maxLength={60}
               autoComplete="name"
               disabled={isSaving}
               placeholder="Your full name"
               onChange={(event) => {
                 setName(event.target.value);
-                if (nameError) setNameError(undefined);
+                clearFieldError("name");
               }}
             />
 
@@ -327,13 +484,191 @@ export function ProfileForm({ user }: { user: ProfileFormUser }) {
                 readOnly
                 disabled
                 aria-describedby="profile-email-hint"
-                className={fieldClassName(false, "h-11 disabled:bg-[#F8FAFC] disabled:text-[#64748B]")}
+                className={fieldClassName(
+                  false,
+                  "h-11 disabled:bg-[#F8FAFC] disabled:text-[#64748B]",
+                )}
               />
               <p id="profile-email-hint" className="text-xs text-[#64748B]">
                 Email address can&apos;t be changed here.
               </p>
             </div>
           </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <FieldLabel htmlFor="profile-phone" optional>
+                Phone number
+              </FieldLabel>
+              <input
+                id="profile-phone"
+                name="phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={phone}
+                maxLength={20}
+                disabled={isSaving}
+                placeholder="+8801712345678"
+                aria-invalid={Boolean(fieldErrors.phone)}
+                aria-describedby={
+                  fieldErrors.phone
+                    ? "profile-phone-error"
+                    : "profile-phone-hint"
+                }
+                onChange={(event) => {
+                  setPhone(event.target.value);
+                  clearFieldError("phone");
+                }}
+                className={fieldClassName(
+                  Boolean(fieldErrors.phone),
+                  "h-11 disabled:cursor-not-allowed disabled:bg-[#F8FAFC] disabled:text-[#64748B]",
+                )}
+              />
+              {fieldErrors.phone ? (
+                <FieldError
+                  id="profile-phone-error"
+                  message={fieldErrors.phone}
+                />
+              ) : (
+                <p
+                  id="profile-phone-hint"
+                  className="text-xs text-[#64748B]"
+                >
+                  Used for order updates and account support.
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <FieldLabel htmlFor="profile-address" optional>
+                Address
+              </FieldLabel>
+              <textarea
+                id="profile-address"
+                name="address"
+                rows={2}
+                maxLength={200}
+                autoComplete="street-address"
+                value={address}
+                disabled={isSaving}
+                placeholder="House, road, area, city"
+                aria-invalid={Boolean(fieldErrors.address)}
+                aria-describedby={
+                  fieldErrors.address ? "profile-address-error" : undefined
+                }
+                onChange={(event) => {
+                  setAddress(event.target.value);
+                  clearFieldError("address");
+                }}
+                className={fieldClassName(
+                  Boolean(fieldErrors.address),
+                  "min-h-[72px] resize-y py-2.5 leading-relaxed disabled:cursor-not-allowed disabled:bg-[#F8FAFC] disabled:text-[#64748B]",
+                )}
+              />
+              <FieldError
+                id="profile-address-error"
+                message={fieldErrors.address}
+              />
+            </div>
+          </div>
+
+          {isSellerProfile ? (
+            <section
+              className="border-t border-[#E2E8F0] pt-5"
+              aria-labelledby="profile-business-heading"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#16A34A]/10 text-[#16A34A]">
+                  <Store className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3
+                    id="profile-business-heading"
+                    className="font-heading text-sm font-bold text-[#0F172A]"
+                  >
+                    Business information
+                  </h3>
+                  <p className="text-xs text-[#64748B]">
+                    Keep your shop details accurate for buyers and admins.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 grid gap-5">
+                <TextField
+                  id="profile-business-name"
+                  label="Business / Shop name"
+                  value={businessName}
+                  error={fieldErrors.businessName}
+                  maxLength={80}
+                  disabled={isSaving}
+                  placeholder="e.g. Rahim Second Hand"
+                  onChange={(event) => {
+                    setBusinessName(event.target.value);
+                    clearFieldError("businessName");
+                  }}
+                />
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <label
+                      htmlFor="profile-business-description"
+                      className="text-sm font-medium text-[#0F172A]"
+                    >
+                      Business description
+                    </label>
+                    <span className="text-xs text-[#64748B] tabular-nums">
+                      {businessDescription.length}/500
+                    </span>
+                  </div>
+                  <textarea
+                    id="profile-business-description"
+                    name="businessDescription"
+                    rows={4}
+                    maxLength={500}
+                    value={businessDescription}
+                    disabled={isSaving}
+                    placeholder="What do you sell, and what makes your shop unique?"
+                    aria-invalid={Boolean(fieldErrors.businessDescription)}
+                    aria-describedby={
+                      fieldErrors.businessDescription
+                        ? "profile-business-description-error"
+                        : "profile-business-description-hint"
+                    }
+                    onChange={(event) => {
+                      setBusinessDescription(event.target.value);
+                      clearFieldError("businessDescription");
+                    }}
+                    className={fieldClassName(
+                      Boolean(fieldErrors.businessDescription),
+                      "min-h-24 resize-y py-2.5 leading-relaxed disabled:cursor-not-allowed disabled:bg-[#F8FAFC] disabled:text-[#64748B]",
+                    )}
+                  />
+                  {fieldErrors.businessDescription ? (
+                    <FieldError
+                      id="profile-business-description-error"
+                      message={fieldErrors.businessDescription}
+                    />
+                  ) : (
+                    <p
+                      id="profile-business-description-hint"
+                      className="text-xs text-[#64748B]"
+                    >
+                      Describe what you sell and how you operate (20–500
+                      characters).
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <p className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs leading-relaxed text-[#64748B]">
+                Your NID / document number was submitted during seller
+                verification and can&apos;t be edited here. Contact an admin
+                if it needs to be corrected.
+              </p>
+            </section>
+          ) : null}
 
           <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] pt-5 sm:flex-row sm:items-center sm:justify-end">
             <Button
