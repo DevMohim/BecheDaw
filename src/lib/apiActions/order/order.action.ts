@@ -624,3 +624,136 @@ export const getAdminOrders = async (
     };
   }
 };
+
+export interface OrderDetailPayment {
+  transactionId: string;
+  method: string;
+  status: string;
+  amount: number;
+  paidAt: string;
+  createdAt: string;
+}
+
+export interface OrderDetailReview {
+  _id: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+/** Full order detail returned by GET /api/v1/orders/:id. */
+export interface OrderDetail extends MyOrder {
+  buyerId: string;
+  categoryName: string;
+  sellerBusinessName: string;
+  payment: OrderDetailPayment | null;
+  review: OrderDetailReview | null;
+}
+
+export type OrderDetailResult =
+  | { success: true; order: OrderDetail }
+  | {
+      success: false;
+      code: SellerErrorCode | "INVALID_ID";
+      message: string;
+    };
+
+/** Fetches one order (buyer, seller on the order, or admin only). */
+export const getOrderById = async (
+  orderId: string,
+): Promise<OrderDetailResult> => {
+  if (!/^[a-f\d]{24}$/i.test(orderId)) {
+    return { success: false, code: "INVALID_ID", message: "Invalid order id." };
+  }
+
+  try {
+    const res = await apiFetch(`/api/v1/orders/${orderId}`);
+    const body = (await res.json().catch(() => null)) as {
+      success?: boolean;
+      message?: string;
+      data?: OrderDetail;
+    } | null;
+
+    if (!res.ok || !body?.success || !body.data) {
+      return {
+        success: false,
+        code: mapSellerErrorCode(res.status),
+        message: body?.message ?? "Could not load this order. Please try again.",
+      };
+    }
+
+    return { success: true, order: body.data };
+  } catch (error) {
+    console.error("getOrderById error", error);
+    return {
+      success: false,
+      code: "NETWORK_ERROR",
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+};
+
+export type MarkDeliveredResult =
+  | {
+      success: true;
+      message: string;
+      data: {
+        orderId: string;
+        status: MyOrderStatus;
+        paymentStatus: MyOrderPaymentStatus;
+        updatedAt: string;
+      };
+    }
+  | { success: false; code: SellerErrorCode; message: string };
+
+/** Buyer confirms they received a shipped order. */
+export const markOrderDelivered = async (
+  orderId: string,
+): Promise<MarkDeliveredResult> => {
+  if (!/^[a-f\d]{24}$/i.test(orderId)) {
+    return { success: false, code: "INVALID_INPUT", message: "Invalid order id." };
+  }
+
+  try {
+    const res = await apiFetch(`/api/v1/orders/${orderId}/deliver`, {
+      method: "PATCH",
+    });
+    const body = (await res.json().catch(() => null)) as {
+      success?: boolean;
+      message?: string;
+      data?: {
+        orderId?: string;
+        status?: MyOrderStatus;
+        paymentStatus?: MyOrderPaymentStatus;
+        updatedAt?: string;
+      };
+    } | null;
+
+    if (!res.ok || !body?.success || !body.data) {
+      return {
+        success: false,
+        code: mapSellerErrorCode(res.status),
+        message:
+          body?.message ?? "Could not mark this order as delivered. Please try again.",
+      };
+    }
+
+    return {
+      success: true,
+      message: body.message ?? "Order marked as delivered",
+      data: {
+        orderId: body.data.orderId ?? orderId,
+        status: body.data.status ?? "delivered",
+        paymentStatus: body.data.paymentStatus ?? "unpaid",
+        updatedAt: body.data.updatedAt ?? new Date().toISOString(),
+      },
+    };
+  } catch (error) {
+    console.error("markOrderDelivered error", error);
+    return {
+      success: false,
+      code: "NETWORK_ERROR",
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+};

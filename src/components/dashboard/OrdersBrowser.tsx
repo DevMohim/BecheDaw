@@ -19,12 +19,6 @@ import type { MyOrder } from "@/lib/apiActions/order/order.action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { OrdersSkeleton } from "./OrdersSkeleton";
 
 type BadgeVariant = "default" | "pending" | "muted" | "destructive" | "outline";
@@ -173,158 +167,6 @@ function OrderThumb({
   );
 }
 
-function OrderDetails({ order }: { order: MyOrder }) {
-  return (
-    <div className="flex-1 space-y-5 overflow-y-auto px-5 pt-5 pb-6">
-      <div className="flex items-start gap-3.5">
-        <OrderThumb src={order.listingImage} alt={order.listingTitle} large />
-
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="font-heading text-sm leading-snug font-semibold text-[#0F172A]">
-            {order.listingTitle}
-          </p>
-          {order.condition ? (
-            <p className="text-xs text-[#64748B]">
-              Condition:{" "}
-              <span className="font-medium text-[#0F172A]">
-                {CONDITION_LABELS[order.condition] ?? order.condition}
-              </span>
-            </p>
-          ) : null}
-          <p className="font-heading text-lg font-bold text-[#16A34A] tabular-nums">
-            {formatPrice(order.totalAmount)}
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <StatusBadge kind="order" value={order.status} />
-        <StatusBadge kind="payment" value={order.paymentStatus} />
-      </div>
-
-      <section
-        aria-labelledby="order-payment-summary-heading"
-        className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
-      >
-        <h3
-          id="order-payment-summary-heading"
-          className="font-heading text-sm font-semibold text-[#0F172A]"
-        >
-          Payment summary
-        </h3>
-
-        <dl className="mt-3 space-y-2.5 text-sm">
-          <div className="flex items-center justify-between gap-4">
-            <dt className="text-[#64748B]">Item Price</dt>
-            <dd className="font-medium text-[#0F172A] tabular-nums">
-              {formatPrice(order.itemPrice)}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <dt className="text-[#64748B]">Delivery Fee</dt>
-            <dd className="font-medium text-[#0F172A] tabular-nums">
-              {order.deliveryFee > 0 ? formatPrice(order.deliveryFee) : "Free"}
-            </dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-4 border-t border-[#E2E8F0] pt-2.5">
-            <dt className="font-heading text-sm font-semibold text-[#0F172A]">
-              Total Payable
-            </dt>
-            <dd className="font-heading text-base font-bold text-[#16A34A] tabular-nums">
-              {formatPrice(order.totalAmount)}
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      <section
-        aria-labelledby="order-shipping-details-heading"
-        className="space-y-2.5"
-      >
-        <h3
-          id="order-shipping-details-heading"
-          className="font-heading text-sm font-semibold text-[#0F172A]"
-        >
-          Shipping details
-        </h3>
-
-        <dl className="space-y-3 rounded-xl border border-[#E2E8F0] p-4 text-sm">
-          <div>
-            <dt className="text-[11px] font-semibold tracking-wide text-[#94A3B8] uppercase">
-              Recipient
-            </dt>
-            <dd className="mt-0.5 font-medium text-[#0F172A]">
-              {order.buyerName || "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[11px] font-semibold tracking-wide text-[#94A3B8] uppercase">
-              Phone
-            </dt>
-            <dd className="mt-0.5 font-medium text-[#0F172A]">
-              {order.buyerPhone || "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[11px] font-semibold tracking-wide text-[#94A3B8] uppercase">
-              Address
-            </dt>
-            <dd className="mt-0.5 leading-relaxed text-[#334155]">
-              {order.shippingAddress || "—"}
-            </dd>
-          </div>
-          {order.deliveryNote ? (
-            <div>
-              <dt className="text-[11px] font-semibold tracking-wide text-[#94A3B8] uppercase">
-                Delivery note
-              </dt>
-              <dd className="mt-0.5 leading-relaxed text-[#334155]">
-                {order.deliveryNote}
-              </dd>
-            </div>
-          ) : null}
-        </dl>
-      </section>
-
-      <section aria-labelledby="order-info-heading" className="space-y-2.5">
-        <h3
-          id="order-info-heading"
-          className="font-heading text-sm font-semibold text-[#0F172A]"
-        >
-          Order information
-        </h3>
-
-        <dl className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm">
-          <div>
-            <dt className="text-[11px] font-semibold tracking-wide text-[#94A3B8] uppercase">
-              Order ID
-            </dt>
-            <dd className="mt-0.5 font-mono text-xs break-all text-[#0F172A]">
-              {order.orderId || "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[11px] font-semibold tracking-wide text-[#94A3B8] uppercase">
-              Seller
-            </dt>
-            <dd className="mt-0.5 font-medium text-[#0F172A]">
-              {order.sellerName}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[11px] font-semibold tracking-wide text-[#94A3B8] uppercase">
-              Placed on
-            </dt>
-            <dd className="mt-0.5 font-medium text-[#0F172A]">
-              {formatDate(order.createdAt)}
-            </dd>
-          </div>
-        </dl>
-      </section>
-    </div>
-  );
-}
-
 function EmptyState({
   mode,
   onClear,
@@ -415,7 +257,6 @@ export default function OrdersBrowser({
   const [status, setStatus] = useState(initialFilters.status);
   const [search, setSearch] = useState(initialFilters.q);
   const [prevInitial, setPrevInitial] = useState(initialFilters);
-  const [viewOrder, setViewOrder] = useState<MyOrder | null>(null);
 
   if (
     initialFilters.status !== prevInitial.status ||
@@ -622,14 +463,15 @@ export default function OrdersBrowser({
                         <td className="px-2.5 py-3">
                           <div className="flex justify-end">
                             <Button
-                              type="button"
+                              asChild
                               variant="outline"
                               size="sm"
                               className="gap-1.5 px-2.5 text-[11px]"
-                              onClick={() => setViewOrder(order)}
                             >
-                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                              View Details
+                              <Link href={`/dashboard/user/orders/${order.orderId}`}>
+                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                View Details
+                              </Link>
                             </Button>
                           </div>
                         </td>
@@ -699,13 +541,14 @@ export default function OrdersBrowser({
                   </div>
 
                   <Button
-                    type="button"
+                    asChild
                     variant="outline"
                     className="h-10 w-full gap-2 text-sm"
-                    onClick={() => setViewOrder(order)}
                   >
-                    <Eye className="h-4 w-4" aria-hidden="true" />
-                    View Details
+                    <Link href={`/dashboard/user/orders/${order.orderId}`}>
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                      View Details
+                    </Link>
                   </Button>
                 </CardContent>
               </Card>
@@ -788,26 +631,6 @@ export default function OrdersBrowser({
           </div>
         </div>
       )}
-
-      {/* Order details sheet */}
-      <Sheet
-        open={viewOrder !== null}
-        onOpenChange={(open) => {
-          if (!open) setViewOrder(null);
-        }}
-      >
-        <SheetContent
-          className="w-full max-w-md gap-0 p-0 sm:max-w-md"
-          closeLabel="Close order details"
-        >
-          <SheetHeader className="border-b border-[#E2E8F0] px-5 py-4 pr-12">
-            <SheetTitle className="font-heading text-base font-bold text-[#0F172A]">
-              Order Details
-            </SheetTitle>
-          </SheetHeader>
-          {viewOrder ? <OrderDetails order={viewOrder} /> : null}
-        </SheetContent>
-      </Sheet>
     </>
   );
 }

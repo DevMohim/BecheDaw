@@ -635,3 +635,111 @@ export const createListing = async (
     };
   }
 };
+
+export type MyListingResult =
+  | { success: true; data: MyListing }
+  | {
+      success: false;
+      code?: ApiAuthErrorCode | "NOT_FOUND";
+      message: string;
+    };
+
+/** Fetches one of the signed-in seller's own listings for the edit form. */
+export const getMyListingById = async (
+  listingId: string,
+): Promise<MyListingResult> => {
+  if (!OBJECT_ID_REGEX.test(listingId)) {
+    return { success: false, code: "NOT_FOUND", message: "Invalid listing id." };
+  }
+
+  try {
+    const res = await apiFetch(`/api/v1/listings/mine/${listingId}`);
+    const body = (await res.json().catch(() => null)) as {
+      success?: boolean;
+      message?: string;
+      data?: MyListing;
+    } | null;
+
+    if (!res.ok || !body?.success || !body.data) {
+      return {
+        success: false,
+        code:
+          res.status === 404
+            ? "NOT_FOUND"
+            : (mapAuthCode(res.status) ?? undefined),
+        message: body?.message ?? "Could not load this listing. Please try again.",
+      };
+    }
+
+    return { success: true, data: body.data };
+  } catch (err) {
+    console.log("get my listing by id error", err);
+    return {
+      success: false,
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+};
+
+/**
+ * Updates one of the signed-in seller's own listings. Sends only whitelisted
+ * text fields, the kept existing image URLs, and any newly selected files.
+ */
+export const updateListing = async (
+  listingId: string,
+  formData: FormData,
+): Promise<CreateListingResult> => {
+  if (!OBJECT_ID_REGEX.test(listingId)) {
+    return { success: false, message: "Invalid listing id." };
+  }
+
+  const payload = new FormData();
+  for (const field of [
+    "title",
+    "description",
+    "categoryId",
+    "condition",
+    "price",
+    "location",
+    "existingImages",
+  ]) {
+    const value = formData.get(field);
+    if (typeof value === "string") payload.append(field, value);
+  }
+  for (const entry of formData.getAll("images")) {
+    if (entry instanceof File) payload.append("images", entry);
+  }
+
+  try {
+    const res = await apiFetch(`/api/v1/listings/${listingId}`, {
+      method: "PUT",
+      body: payload,
+    });
+
+    const body = (await res.json().catch(() => null)) as {
+      success?: boolean;
+      message?: string;
+      data?: { _id?: string };
+    } | null;
+
+    if (!res.ok || !body?.success) {
+      return {
+        success: false,
+        message: body?.message ?? "Could not update listing. Please try again.",
+        code: mapAuthCode(res.status),
+      };
+    }
+
+    return {
+      success: true,
+      message: body.message ?? "Listing updated successfully",
+      data: body.data,
+    };
+  } catch (err) {
+    console.log("update listing error", err);
+    return {
+      success: false,
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+};
