@@ -12,13 +12,11 @@ import {
   Phone,
   RotateCcw,
   Search,
-  UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 import {
-  promoteUserToSeller,
   updateUserBan,
   type User,
   type UserMeta,
@@ -36,11 +34,11 @@ import {
 } from "@/components/ui/sheet";
 
 type StatusFilter = "all" | "active" | "banned";
-type ActionType = "ban" | "unban" | "promote";
+type ActionType = "ban" | "unban";
 
 interface ConfirmTarget {
   user: User;
-  action: "ban" | "promote";
+  action: "ban";
 }
 
 const FILTERS: { value: StatusFilter; label: string }[] = [
@@ -79,7 +77,7 @@ function UserActions({
   isPending: boolean;
   activeAction: { id: string; action: ActionType } | null;
   onAction: (user: User, action: ActionType) => void;
-  onRequest: (user: User, action: "ban" | "promote") => void;
+  onRequest: (user: User, action: "ban") => void;
 }) {
   const isActing = (action: ActionType) =>
     isPending &&
@@ -91,17 +89,6 @@ function UserActions({
 
   return (
     <div className="flex flex-wrap items-center gap-1 sm:flex-nowrap sm:gap-1.5">
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className={actionClass}
-        disabled={isPending}
-        onClick={() => onRequest(user, "promote")}
-      >
-        <UserPlus className="h-3.5 w-3.5" />
-        Promote
-      </Button>
       {user.isBanned ? (
         <Button
           type="button"
@@ -170,8 +157,6 @@ export default function UsersTable({
   const [overrides, setOverrides] = useState<
     Record<string, Partial<Pick<User, "isBanned">>>
   >({});
-  const [promotedIds, setPromotedIds] = useState<Set<string>>(new Set());
-
   if (initialQuery !== prevInitialQuery) {
     setPrevInitialQuery(initialQuery);
     setQuery(initialQuery);
@@ -207,12 +192,10 @@ export default function UsersTable({
 
   const displayUsers = useMemo(
     () =>
-      users
-        .filter((user) => !promotedIds.has(user._id))
-        .map((user) =>
-          overrides[user._id] ? { ...user, ...overrides[user._id] } : user,
-        ),
-    [users, overrides, promotedIds],
+      users.map((user) =>
+        overrides[user._id] ? { ...user, ...overrides[user._id] } : user,
+      ),
+    [users, overrides],
   );
 
   const counts: Record<StatusFilter, number> = {
@@ -244,21 +227,13 @@ export default function UsersTable({
     setActiveAction({ id: user._id, action });
     startTransition(async () => {
       try {
-        const result =
-          action === "promote"
-            ? await promoteUserToSeller(user._id)
-            : await updateUserBan(user._id, action === "ban");
+        const result = await updateUserBan(user._id, action === "ban");
 
         if (result.success) {
-          if (action === "promote") {
-            setPromotedIds((prev) => new Set(prev).add(user._id));
-            if (user._id === selectedId) setSelectedId(null);
-          } else {
-            setOverrides((prev) => ({
-              ...prev,
-              [user._id]: { ...prev[user._id], isBanned: action === "ban" },
-            }));
-          }
+          setOverrides((prev) => ({
+            ...prev,
+            [user._id]: { ...prev[user._id], isBanned: action === "ban" },
+          }));
           toast.success(result.message);
           router.refresh();
         } else {
@@ -270,7 +245,7 @@ export default function UsersTable({
     });
   };
 
-  const requestAction = (user: User, action: "ban" | "promote") => {
+  const requestAction = (user: User, action: "ban") => {
     setConfirmTarget({ user, action });
   };
 
@@ -619,32 +594,18 @@ export default function UsersTable({
             onClick={() => !isPending && setConfirmTarget(null)}
           />
           <div className="relative w-full max-w-sm rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-lg">
-            <span
-              className={cn(
-                "flex h-10 w-10 items-center justify-center rounded-xl",
-                confirmTarget.action === "promote"
-                  ? "bg-[#16A34A]/10 text-[#16A34A]"
-                  : "bg-red-100 text-red-600",
-              )}
-            >
-              {confirmTarget.action === "promote" ? (
-                <UserPlus className="h-5 w-5" />
-              ) : (
-                <Ban className="h-5 w-5" />
-              )}
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 text-red-600">
+              <Ban className="h-5 w-5" />
             </span>
             <h2
               id="user-confirm-title"
               className="mt-3 font-heading text-base font-bold text-[#0F172A]"
             >
-              {confirmTarget.action === "ban"
-                ? `Ban ${confirmTarget.user.name}?`
-                : `Promote ${confirmTarget.user.name} to seller?`}
+              Ban {confirmTarget.user.name}?
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-[#64748B]">
-              {confirmTarget.action === "ban"
-                ? "Banned users cannot sign in or use the marketplace. You can unban them at any time."
-                : "They will be moved to Manage Sellers as a pending seller application, where you can approve or reject them."}
+              Banned users cannot sign in or use the marketplace. You can unban
+              them at any time.
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <Button
@@ -657,19 +618,13 @@ export default function UsersTable({
               </Button>
               <Button
                 type="button"
-                variant={
-                  confirmTarget.action === "ban" ? "destructive" : "default"
-                }
+                variant="destructive"
                 disabled={isPending}
                 onClick={() =>
                   runAction(confirmTarget.user, confirmTarget.action)
                 }
               >
-                {isPending
-                  ? "Please wait…"
-                  : confirmTarget.action === "ban"
-                    ? "Ban user"
-                    : "Promote to seller"}
+                {isPending ? "Please wait…" : "Ban user"}
               </Button>
             </div>
           </div>

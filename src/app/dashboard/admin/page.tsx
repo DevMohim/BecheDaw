@@ -51,7 +51,7 @@ const EMPTY_KPIS: AdminOverviewKpis = {
 const manageLinks = [
   {
     title: "Manage Users",
-    description: "Search users, ban or unban, promote sellers.",
+    description: "Search users and ban or unban accounts.",
     href: "/dashboard/admin/users",
     icon: Users,
   },

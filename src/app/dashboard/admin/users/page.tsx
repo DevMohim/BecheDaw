@@ -72,7 +72,8 @@ export default async function AdminUsersPage({
             <Badge variant="pending">Admin</Badge>
           </div>
           <p className="mt-1 text-sm text-[#64748B]">
-            Search users, manage bans, and promote users to sellers.
+            Search users and manage account bans. Seller applications are
+            reviewed from Manage Sellers.
           </p>
         </div>
         <Button asChild variant="outline">
@@ -105,11 +106,11 @@ export default async function AdminUsersPage({
                     <p className="text-xs font-medium text-[#64748B]">
                       {label}
                     </p>
-                    <p className="mt-1 font-heading text-2xl font-bold text-[#0F172A]">
+                    <p className="mt-1 font-heading text-2xl font-bold text-[#0F172A] tabular-nums">
                       {value}
                     </p>
                   </div>
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#16A34A]/10 text-[#16A34A]">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#16A34A]/10 text-[#16A34A]">
                     <Icon className="h-5 w-5" />
                   </span>
                 </CardContent>
