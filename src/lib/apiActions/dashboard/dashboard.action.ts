@@ -208,3 +208,130 @@ export const getSellerOverview = async (): Promise<SellerOverviewResult> => {
     };
   }
 };
+
+export interface UserOverviewKpis {
+  totalOrders: number;
+  amountSpent: number;
+  wishlistItems: number;
+  reviewsWritten: number;
+}
+
+export interface UserOverviewRecentOrder {
+  orderId: string;
+  listingId: string;
+  listingTitle: string;
+  listingImage: string | null;
+  totalAmount: number;
+  status: string;
+  paymentStatus: string;
+  createdAt: string;
+}
+
+export interface UserOverviewData {
+  kpis: UserOverviewKpis;
+  recentOrders: UserOverviewRecentOrder[];
+}
+
+export type UserOverviewResult =
+  | { success: true; data: UserOverviewData }
+  | {
+      success: false;
+      code: SellerOverviewErrorCode;
+      message: string;
+    };
+
+interface UserOverviewEnvelope {
+  success?: boolean;
+  message?: string;
+  data?: {
+    kpis?: Partial<UserOverviewKpis>;
+    recentOrders?: Partial<UserOverviewRecentOrder>[];
+  };
+}
+
+function normalizeUserOverview(
+  data: NonNullable<UserOverviewEnvelope["data"]>,
+): UserOverviewData {
+  const kpis = data.kpis ?? {};
+
+  return {
+    kpis: {
+      totalOrders: Math.max(0, Math.trunc(toNumber(kpis.totalOrders))),
+      amountSpent: Math.max(0, toNumber(kpis.amountSpent)),
+      wishlistItems: Math.max(0, Math.trunc(toNumber(kpis.wishlistItems))),
+      reviewsWritten: Math.max(0, Math.trunc(toNumber(kpis.reviewsWritten))),
+    },
+    recentOrders: (
+      Array.isArray(data.recentOrders) ? data.recentOrders : []
+    ).map((order) => ({
+      orderId: toString(order.orderId),
+      listingId: toString(order.listingId),
+      listingTitle: toString(order.listingTitle) || "Listing unavailable",
+      listingImage: toNullableString(order.listingImage),
+      totalAmount: toNumber(order.totalAmount),
+      status: toString(order.status) || "pending",
+      paymentStatus: toString(order.paymentStatus) || "unpaid",
+      createdAt: toString(order.createdAt),
+    })),
+  };
+}
+
+/**
+ * Fetches the signed-in user's live dashboard overview: order totals,
+ * amount spent, wishlist count, reviews written, and recent orders.
+ */
+export const getUserOverview = async (): Promise<UserOverviewResult> => {
+  const baseUrl = process.env.BASE_API_URL;
+
+  if (!baseUrl) {
+    return {
+      success: false,
+      code: "CONFIG_ERROR",
+      message: "Dashboard service is not configured. Please try again later.",
+    };
+  }
+
+  const requestHeaders = await headers();
+  const cookie = requestHeaders.get("cookie");
+
+  if (!cookie) {
+    return {
+      success: false,
+      code: "UNAUTHORIZED",
+      message: "Please sign in to view your dashboard.",
+    };
+  }
+
+  try {
+    const res = await fetch(`${baseUrl}/api/v1/dashboard/user/overview`, {
+      headers: { cookie },
+      cache: "no-store",
+    });
+
+    const body = (await res.json().catch(() => null)) as
+      | UserOverviewEnvelope
+      | null;
+
+    if (!res.ok || !body?.success || !body.data) {
+      return {
+        success: false,
+        code: mapErrorCode(res.status),
+        message:
+          body?.message ??
+          "Could not load your dashboard. Please try again.",
+      };
+    }
+
+    return {
+      success: true,
+      data: normalizeUserOverview(body.data),
+    };
+  } catch (error) {
+    console.error("getUserOverview error", error);
+    return {
+      success: false,
+      code: "NETWORK_ERROR",
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+};

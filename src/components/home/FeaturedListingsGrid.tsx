@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight, Heart, MapPin } from "lucide-react";
+import { ArrowRight, Heart, Loader2, MapPin } from "lucide-react";
+import { toast } from "sonner";
 
 import type { PublicListing } from "@/lib/apiActions/listing/listing.action";
+import { toggleWishlist } from "@/lib/apiActions/wishLists/wishList.Actions";
 import { cn } from "@/lib/utils";
 
 const CONDITION_LABEL: Record<string, string> = {
@@ -100,14 +103,41 @@ function FeaturedListingCard({
   listing,
   index,
 }: {
-  listing: PublicListing;
+  listing: PublicListing & { isInWishlist?: boolean };
   index: number;
 }) {
   const reduceMotion = useReducedMotion();
-  const [saved, setSaved] = useState(false);
+  const router = useRouter();
+  const [saved, setSaved] = useState(listing.isInWishlist ?? false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  // TODO: wishlist API call যোগ করুন (users.wishlist). এখন শুধু UI state।
-  const toggleWishlist = () => setSaved((prev) => !prev);
+  const handleWishlist = async () => {
+    if (isSaving) return;
+
+    const wasSaved = saved;
+    setSaved(!wasSaved);
+    setIsSaving(true);
+
+    try {
+      const result = await toggleWishlist(listing._id);
+
+      if (!result.success) {
+        setSaved(wasSaved);
+        toast.error(result.message);
+        if (result.requiresAuth) router.push("/login");
+        return;
+      }
+
+      setSaved(result.wishlisted);
+      toast.success(result.message);
+    } catch (error) {
+      console.error("Failed to toggle wishlist", error);
+      setSaved(wasSaved);
+      toast.error("Could not update wishlist. Please try again.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const href = `/listings/${encodeURIComponent(listing._id)}`;
 
@@ -148,7 +178,8 @@ function FeaturedListingCard({
       {/* Wishlist toggle */}
       <button
         type="button"
-        onClick={toggleWishlist}
+        onClick={handleWishlist}
+        disabled={isSaving}
         aria-pressed={saved}
         aria-label={saved ? "Remove from wishlist" : "Add to wishlist"}
         className={cn(
@@ -156,7 +187,11 @@ function FeaturedListingCard({
           saved ? "text-[#DC2626]" : "text-[#64748B] hover:text-[#DC2626]",
         )}
       >
-        <Heart className={cn("h-4 w-4", saved && "fill-current")} />
+        {isSaving ? (
+          <Loader2 className="h-4 w-4 animate-spin text-[#64748B]" />
+        ) : (
+          <Heart className={cn("h-4 w-4", saved && "fill-current")} />
+        )}
       </button>
 
       {/* Content */}
@@ -192,7 +227,7 @@ function FeaturedListingCard({
 export function FeaturedListingsGrid({
   listings,
 }: {
-  listings: PublicListing[];
+  listings: Array<PublicListing & { isInWishlist?: boolean }>;
 }) {
   return (
     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">

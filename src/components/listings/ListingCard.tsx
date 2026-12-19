@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Eye, MapPin, SearchX, Heart } from "lucide-react";
+import { Eye, Loader2, MapPin, SearchX, Heart } from "lucide-react";
+import { toast } from "sonner";
 
 import type { PublicListing } from "@/lib/apiActions/listing/listing.action";
+import { toggleWishlist } from "@/lib/apiActions/wishLists/wishList.Actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import Image from "next/image";
-import { addInWishList } from "@/lib/apiActions/wishLists/wishList.Actions";
 
 const CONDITION_LABELS: Record<string, string> = {
   new: "New",
@@ -40,9 +42,12 @@ function formatPrice(price: number) {
 
 export function ListingCard({
   listing,
+  onWishlistChange,
 }: {
   listing: PublicListing & { isInWishlist?: boolean };
+  onWishlistChange?: (wishlisted: boolean, listingId: string) => void;
 }) {
+  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [isInWishlist, setIsInWishlistState] = useState(
     listing.isInWishlist ?? false,
@@ -51,15 +56,34 @@ export function ListingCard({
   const conditionVariant = CONDITION_BADGE[listing.condition] ?? "outline";
   const detailsHref = `/listings/${listing._id}`;
 
-  const toggleWishlist = async () => {
+  const toggle = async () => {
     if (isLoading) return;
 
+    const wasSaved = isInWishlist;
+    // Optimistic update so the heart responds immediately.
+    setIsInWishlistState(!wasSaved);
     setIsLoading(true);
 
     try {
-      await addInWishList(listing._id!, setIsInWishlistState);
+      const result = await toggleWishlist(listing._id);
+
+      if (!result.success) {
+        setIsInWishlistState(wasSaved);
+        toast.error(result.message);
+
+        if (result.requiresAuth) {
+          router.push("/login");
+        }
+        return;
+      }
+
+      setIsInWishlistState(result.wishlisted);
+      onWishlistChange?.(result.wishlisted, listing._id);
+      toast.success(result.message);
     } catch (error) {
       console.error("Failed to toggle wishlist", error);
+      setIsInWishlistState(wasSaved);
+      toast.error("Could not update wishlist. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -71,7 +95,7 @@ export function ListingCard({
     : "absolute top-4 right-4 rounded-full bg-transparent hover:bg-gray-100 p-1";
 
   const heartIconClass = isInWishlist
-    ? "h-6 w-6 text-white transition-colors"
+    ? "h-6 w-6 fill-current text-red-500 transition-colors"
     : "h-6 w-6 text-gray-400 transition-colors cursor-pointer";
 
   return (
@@ -110,10 +134,15 @@ export function ListingCard({
           type="button"
           disabled={isLoading}
           className={heartButtonClass}
-          onClick={toggleWishlist}
+          onClick={toggle}
           aria-label={isInWishlist ? "Remove from wishlist" : "Add to wishlist"}
+          aria-pressed={isInWishlist}
         >
-          <Heart className={heartIconClass} data-testid="wishlist-heart" />
+          {isLoading ? (
+            <Loader2 className="h-5 w-5 animate-spin text-[#64748B]" />
+          ) : (
+            <Heart className={heartIconClass} data-testid="wishlist-heart" />
+          )}
         </button>
       </div>
 

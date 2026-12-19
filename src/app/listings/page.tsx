@@ -5,6 +5,7 @@ import {
   getCategories,
   getPublicListings,
 } from "@/lib/apiActions/listing/listing.action";
+import { getWishlistIds } from "@/lib/apiActions/wishLists/wishList.Actions";
 import ListingsBrowser from "@/components/listings/ListingsBrowser";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -53,7 +54,7 @@ export default async function ListingsPage({
     : "newest";
   const page = firstString(params.page);
 
-  const [result, categories] = await Promise.all([
+  const [result, categories, wishlistIds] = await Promise.all([
     getPublicListings({
       q: q || undefined,
       categoryId: categoryId || undefined,
@@ -65,9 +66,15 @@ export default async function ListingsPage({
       page: page || undefined,
     }),
     getCategories(),
+    getWishlistIds(),
   ]);
 
   const apiUnavailable = result === null;
+  const wishlistIdSet = new Set(wishlistIds);
+  const listings = (result?.data ?? []).map((listing) => ({
+    ...listing,
+    isInWishlist: wishlistIdSet.has(listing._id),
+  }));
 
   return (
     <main className="min-h-screen bg-[#F8FAFC]">
@@ -99,7 +106,7 @@ export default async function ListingsPage({
           </Card>
         ) : (
           <ListingsBrowser
-            listings={result?.data ?? []}
+            listings={listings}
             total={result?.total ?? 0}
             page={result?.page ?? 1}
             totalPages={result?.totalPages ?? 0}

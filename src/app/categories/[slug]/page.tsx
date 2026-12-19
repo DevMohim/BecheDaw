@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronRight, TriangleAlert } from "lucide-react";
 
 import { getCategoryBySlug } from "@/lib/apiActions/category/category.action";
 import { getPublicListings } from "@/lib/apiActions/listing/listing.action";
+import { getWishlistIds } from "@/lib/apiActions/wishLists/wishList.Actions";
 import { parseListingSort } from "@/lib/listing-sort";
 import { CategoryListings } from "@/components/categories/CategoryListings";
 import { CategoryGlyph } from "@/components/categories/category-icons";
@@ -111,12 +112,21 @@ export default async function CategoryPage({
   const requestedPage = parsePage(query.page);
 
   // A 3x3 grid keeps rows balanced and lets smaller categories paginate too.
-  const listingsResult = await getPublicListings({
-    categoryId: category._id,
-    sort,
-    page: requestedPage > 1 ? String(requestedPage) : undefined,
-    limit: "9",
-  });
+  const [listingsResult, wishlistIds] = await Promise.all([
+    getPublicListings({
+      categoryId: category._id,
+      sort,
+      page: requestedPage > 1 ? String(requestedPage) : undefined,
+      limit: "9",
+    }),
+    getWishlistIds(),
+  ]);
+
+  const wishlistIdSet = new Set(wishlistIds);
+  const listings = (listingsResult?.data ?? []).map((listing) => ({
+    ...listing,
+    isInWishlist: wishlistIdSet.has(listing._id),
+  }));
 
   const hasListings = category.listingCount > 0;
   const countLabel = `${category.listingCount} ${
@@ -255,7 +265,7 @@ export default async function CategoryPage({
             <CategoryListings
               slug={category.slug}
               categoryName={category.name}
-              listings={listingsResult.data}
+              listings={listings}
               total={listingsResult.total}
               page={listingsResult.page}
               totalPages={listingsResult.totalPages}
