@@ -57,6 +57,7 @@ function getNavItems(role: UserRole, sellerStatus?: string | null): NavItem[] {
       { label: "Orders", href: "/dashboard/admin/orders", icon: ClipboardList },
       { label: "Transactions", href: "/dashboard/admin/transactions", icon: Receipt },
       { label: "Reviews", href: "/dashboard/admin/reviews", icon: Star },
+      { label: "Profile", href: "/dashboard/admin/profile", icon: Settings },
     ];
   }
 
