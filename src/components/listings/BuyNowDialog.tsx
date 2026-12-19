@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { cn } from "@/lib/utils";
 import { useSession } from "@/lib/auth-client";
+import { handleApiAuthError } from "@/lib/apiActions/clientAuthError";
 import { startCheckout } from "@/lib/apiActions/order/order.action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -182,10 +183,7 @@ export default function BuyNowDialog({
     if (!result.success) {
       setIsProcessing(false);
 
-      if (result.code === "UNAUTHORIZED") {
-        redirectToLogin();
-        return;
-      }
+      if (await handleApiAuthError(result)) return;
 
       toast.error("Could not start checkout", {
         id: "checkout-error",

@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
+import { handleApiAuthError } from "@/lib/apiActions/clientAuthError";
 import {
   createCategory,
   deleteCategory,
@@ -205,6 +206,7 @@ function CategoryFormDialog({
         : await createCategory(payload);
 
       if (!result.success) {
+        if (await handleApiAuthError(result)) return;
         toast.error(
           category ? "Could not update category" : "Could not create category",
           { description: result.message },
@@ -508,6 +510,7 @@ export default function AdminCategoriesTable({
       const result = await toggleCategoryActive(category._id, nextActive);
 
       if (!result.success) {
+        if (await handleApiAuthError(result)) return;
         toast.error("Could not update category", {
           description: result.message,
         });
@@ -540,6 +543,7 @@ export default function AdminCategoriesTable({
       const result = await deleteCategory(target._id);
 
       if (!result.success) {
+        if (await handleApiAuthError(result)) return;
         toast.error("Could not delete category", {
           description: result.message,
         });

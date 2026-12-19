@@ -443,6 +443,10 @@ export default async function SellerDashboardPage() {
 
   const result = await getSellerOverview();
 
+  if (!result.success && result.code === "UNAUTHORIZED") {
+    redirect("/login");
+  }
+
   const header = (
     <div>
       <div className="flex flex-wrap items-center gap-2">

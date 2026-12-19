@@ -8,6 +8,7 @@ import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
+import { handleApiAuthError } from "@/lib/apiActions/clientAuthError";
 import {
   createListing,
   type Category,
@@ -132,6 +133,7 @@ export default function CreateListingForm({
       const result = await createListing(formData);
 
       if (!result.success) {
+        if (await handleApiAuthError(result)) return;
         toast.error("Could not create listing", {
           description: result.message,
         });

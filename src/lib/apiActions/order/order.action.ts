@@ -1,6 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
+import { apiFetch } from "@/lib/apiActions/apiFetch";
 
 export interface CheckoutPayload {
   listingId: string;
@@ -13,6 +13,7 @@ export interface CheckoutPayload {
 export type CheckoutErrorCode =
   | "INVALID_INPUT"
   | "UNAUTHORIZED"
+  | "FORBIDDEN"
   | "CONFIG_ERROR"
   | "NETWORK_ERROR"
   | "SERVER_ERROR";
@@ -29,6 +30,7 @@ interface ApiEnvelope<T> {
 
 const mapErrorCode = (status: number): CheckoutErrorCode => {
   if (status === 401) return "UNAUTHORIZED";
+  if (status === 403) return "FORBIDDEN";
   if (status === 400 || status === 404 || status === 409) return "INVALID_INPUT";
   return "SERVER_ERROR";
 };
@@ -41,28 +43,13 @@ const mapErrorCode = (status: number): CheckoutErrorCode => {
 export const startCheckout = async (
   payload: CheckoutPayload,
 ): Promise<StartCheckoutResult> => {
-  const baseUrl = process.env.BASE_API_URL;
-
-  if (!baseUrl) {
-    return {
-      success: false,
-      code: "CONFIG_ERROR",
-      message: "Checkout is not configured. Please try again later.",
-    };
-  }
-
-  const requestHeaders = await headers();
-  const cookie = requestHeaders.get("cookie");
-
   const post = async <T>(path: string, body: unknown) => {
-    const res = await fetch(`${baseUrl}${path}`, {
+    const res = await apiFetch(path, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(cookie ? { cookie } : {}),
       },
       body: JSON.stringify(body),
-      cache: "no-store",
     });
 
     const envelope = (await res.json().catch(() => null)) as ApiEnvelope<T> | null;
@@ -174,7 +161,12 @@ export type MyOrdersResult =
     }
   | {
       success: false;
-      code: "UNAUTHORIZED" | "CONFIG_ERROR" | "NETWORK_ERROR" | "SERVER_ERROR";
+      code:
+        | "UNAUTHORIZED"
+        | "FORBIDDEN"
+        | "CONFIG_ERROR"
+        | "NETWORK_ERROR"
+        | "SERVER_ERROR";
       message: string;
     };
 
@@ -194,27 +186,6 @@ interface MyOrdersEnvelope {
 export const getMyOrders = async (
   filters: MyOrdersFilters = {},
 ): Promise<MyOrdersResult> => {
-  const baseUrl = process.env.BASE_API_URL;
-
-  if (!baseUrl) {
-    return {
-      success: false,
-      code: "CONFIG_ERROR",
-      message: "Orders service is not configured. Please try again later.",
-    };
-  }
-
-  const requestHeaders = await headers();
-  const cookie = requestHeaders.get("cookie");
-
-  if (!cookie) {
-    return {
-      success: false,
-      code: "UNAUTHORIZED",
-      message: "Please sign in to view your orders.",
-    };
-  }
-
   const params = new URLSearchParams();
   if (filters.status) params.set("status", filters.status);
   if (filters.q?.trim()) params.set("q", filters.q.trim().slice(0, 100));
@@ -226,22 +197,22 @@ export const getMyOrders = async (
   const queryString = params.toString();
 
   try {
-    const res = await fetch(
-      `${baseUrl}/api/v1/orders/my-orders${queryString ? `?${queryString}` : ""}`,
-      {
-        headers: { cookie },
-        cache: "no-store",
-      },
+    const res = await apiFetch(
+      `/api/v1/orders/my-orders${queryString ? `?${queryString}` : ""}`,
     );
 
     const body = (await res.json().catch(() => null)) as MyOrdersEnvelope | null;
 
     if (!res.ok || !body?.success) {
-      if (res.status === 401) {
+      if (res.status === 401 || res.status === 403) {
         return {
           success: false,
-          code: "UNAUTHORIZED",
-          message: body?.message ?? "Please sign in to view your orders.",
+          code: res.status === 401 ? "UNAUTHORIZED" : "FORBIDDEN",
+          message:
+            body?.message ??
+            (res.status === 401
+              ? "Please sign in to view your orders."
+              : "You do not have permission to view these orders."),
         };
       }
 
@@ -360,27 +331,6 @@ const mapSellerErrorCode = (status: number): SellerErrorCode => {
 export const getSellerSales = async (
   filters: SellerSalesFilters = {},
 ): Promise<SellerSalesResult> => {
-  const baseUrl = process.env.BASE_API_URL;
-
-  if (!baseUrl) {
-    return {
-      success: false,
-      code: "CONFIG_ERROR",
-      message: "Sales service is not configured. Please try again later.",
-    };
-  }
-
-  const requestHeaders = await headers();
-  const cookie = requestHeaders.get("cookie");
-
-  if (!cookie) {
-    return {
-      success: false,
-      code: "UNAUTHORIZED",
-      message: "Please sign in to view your sales.",
-    };
-  }
-
   const params = new URLSearchParams();
   if (filters.status) params.set("status", filters.status);
   if (filters.page && filters.page > 1) {
@@ -391,12 +341,8 @@ export const getSellerSales = async (
   const queryString = params.toString();
 
   try {
-    const res = await fetch(
-      `${baseUrl}/api/v1/orders/seller-sales${queryString ? `?${queryString}` : ""}`,
-      {
-        headers: { cookie },
-        cache: "no-store",
-      },
+    const res = await apiFetch(
+      `/api/v1/orders/seller-sales${queryString ? `?${queryString}` : ""}`,
     );
 
     const body = (await res.json().catch(() => null)) as SellerSalesEnvelope | null;
@@ -455,16 +401,6 @@ export const updateSellerOrderStatus = async (
   orderId: string,
   status: SellerOrderUpdateStatus,
 ): Promise<UpdateSellerOrderStatusResult> => {
-  const baseUrl = process.env.BASE_API_URL;
-
-  if (!baseUrl) {
-    return {
-      success: false,
-      code: "CONFIG_ERROR",
-      message: "Orders service is not configured. Please try again later.",
-    };
-  }
-
   if (!/^[a-f\d]{24}$/i.test(orderId)) {
     return {
       success: false,
@@ -473,26 +409,13 @@ export const updateSellerOrderStatus = async (
     };
   }
 
-  const requestHeaders = await headers();
-  const cookie = requestHeaders.get("cookie");
-
-  if (!cookie) {
-    return {
-      success: false,
-      code: "UNAUTHORIZED",
-      message: "Please sign in to update order status.",
-    };
-  }
-
   try {
-    const res = await fetch(`${baseUrl}/api/v1/orders/${orderId}/status`, {
+    const res = await apiFetch(`/api/v1/orders/${orderId}/status`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
-        cookie,
       },
       body: JSON.stringify({ status }),
-      cache: "no-store",
     });
 
     const body = (await res.json().catch(() => null)) as ApiEnvelope<{
@@ -638,27 +561,6 @@ const adminCount = (value: unknown): number => {
 export const getAdminOrders = async (
   filters: AdminOrdersFilters = {},
 ): Promise<AdminOrdersResult> => {
-  const baseUrl = process.env.BASE_API_URL;
-
-  if (!baseUrl) {
-    return {
-      success: false,
-      code: "CONFIG_ERROR",
-      message: "Orders service is not configured. Please try again later.",
-    };
-  }
-
-  const requestHeaders = await headers();
-  const cookie = requestHeaders.get("cookie");
-
-  if (!cookie) {
-    return {
-      success: false,
-      code: "UNAUTHORIZED",
-      message: "Please sign in to view platform orders.",
-    };
-  }
-
   const params = new URLSearchParams();
   if (filters.q?.trim()) params.set("q", filters.q.trim().slice(0, 100));
   if (filters.status) params.set("status", filters.status);
@@ -673,12 +575,8 @@ export const getAdminOrders = async (
   const queryString = params.toString();
 
   try {
-    const res = await fetch(
-      `${baseUrl}/api/v1/orders/admin${queryString ? `?${queryString}` : ""}`,
-      {
-        headers: { cookie },
-        cache: "no-store",
-      },
+    const res = await apiFetch(
+      `/api/v1/orders/admin${queryString ? `?${queryString}` : ""}`,
     );
 
     const body = (await res

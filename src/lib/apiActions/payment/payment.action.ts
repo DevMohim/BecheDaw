@@ -1,6 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
+import { apiFetch } from "@/lib/apiActions/apiFetch";
 
 export type AdminTransactionStatus =
   | "pending"
@@ -108,27 +108,6 @@ const adminCount = (value: unknown): number => {
 export const getAdminTransactions = async (
   filters: AdminTransactionsFilters = {},
 ): Promise<AdminTransactionsResult> => {
-  const baseUrl = process.env.BASE_API_URL;
-
-  if (!baseUrl) {
-    return {
-      success: false,
-      code: "CONFIG_ERROR",
-      message: "Transactions service is not configured. Please try again later.",
-    };
-  }
-
-  const requestHeaders = await headers();
-  const cookie = requestHeaders.get("cookie");
-
-  if (!cookie) {
-    return {
-      success: false,
-      code: "UNAUTHORIZED",
-      message: "Please sign in to view platform transactions.",
-    };
-  }
-
   const params = new URLSearchParams();
   if (filters.q?.trim()) params.set("q", filters.q.trim().slice(0, 100));
   if (filters.status) params.set("status", filters.status);
@@ -141,12 +120,8 @@ export const getAdminTransactions = async (
   const queryString = params.toString();
 
   try {
-    const res = await fetch(
-      `${baseUrl}/api/v1/payments/admin${queryString ? `?${queryString}` : ""}`,
-      {
-        headers: { cookie },
-        cache: "no-store",
-      },
+    const res = await apiFetch(
+      `/api/v1/payments/admin${queryString ? `?${queryString}` : ""}`,
     );
 
     const body = (await res

@@ -94,6 +94,10 @@ export default async function AdminTransactionsPage({
     page,
   });
 
+  if (!result.success && result.code === "UNAUTHORIZED") {
+    redirect("/login");
+  }
+
   const initialFilters: AdminTransactionFilters = {
     q: query,
     status: statusFilter,

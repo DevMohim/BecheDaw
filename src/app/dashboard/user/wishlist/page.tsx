@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Bookmark, TriangleAlert } from "lucide-react";
 
 import { getMyWishlist } from "@/lib/apiActions/wishLists/wishList.Actions";
@@ -15,6 +16,10 @@ export const dynamic = "force-dynamic";
 export default async function DashboardWishlistPage() {
   const result = await getMyWishlist();
   const listings = result.status === "ok" ? result.data : [];
+
+  if (result.status === "error" && result.code === "UNAUTHORIZED") {
+    redirect("/login");
+  }
 
   return (
     <div className="space-y-6">

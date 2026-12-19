@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
+import { handleApiAuthError } from "@/lib/apiActions/clientAuthError";
 import {
   deleteListingAdmin,
   toggleListingFeatured,
@@ -519,6 +520,7 @@ export default function AdminListingsTable({
             );
 
       if (!result.success) {
+        if (await handleApiAuthError(result)) return;
         toast.error("Action failed", { description: result.message });
         return;
       }
@@ -556,6 +558,7 @@ export default function AdminListingsTable({
       const result = await toggleListingFeatured(listing._id, nextFeatured);
 
       if (!result.success) {
+        if (await handleApiAuthError(result)) return;
         toast.error("Action failed", { description: result.message });
         return;
       }

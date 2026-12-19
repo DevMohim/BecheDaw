@@ -1,5 +1,7 @@
 import { cache } from "react";
 
+import { apiFetch } from "@/lib/apiActions/apiFetch";
+
 export interface PublicCategory {
   _id: string;
   name: string;
@@ -35,9 +37,7 @@ interface CategoryResponse {
 export const getCategoriesOverview =
   async (): Promise<CategoriesOverviewResult> => {
     try {
-      const res = await fetch(`${process.env.BASE_API_URL}/api/v1/categories`, {
-        cache: "no-store",
-      });
+      const res = await apiFetch("/api/v1/categories", {}, "none");
 
       if (!res.ok) {
         throw new Error(`Get categories api responded with ${res.status}`);
@@ -60,9 +60,10 @@ const fetchCategoryBySlug = async (slug: string): Promise<CategoryResult> => {
   if (!normalizedSlug) return { status: "not_found" };
 
   try {
-    const res = await fetch(
-      `${process.env.BASE_API_URL}/api/v1/categories/${encodeURIComponent(normalizedSlug)}`,
-      { cache: "no-store" },
+    const res = await apiFetch(
+      `/api/v1/categories/${encodeURIComponent(normalizedSlug)}`,
+      {},
+      "none",
     );
 
     if (res.status === 404) {

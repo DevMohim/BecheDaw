@@ -70,6 +70,10 @@ export default async function SellerSalesPage({
     page,
   });
 
+  if (!result.success && result.code === "UNAUTHORIZED") {
+    redirect("/login");
+  }
+
   return (
     <div className="space-y-6">
       <div>

@@ -23,6 +23,7 @@ import {
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
+import { handleApiAuthError } from "@/lib/apiActions/clientAuthError";
 import {
   updateSellerOrderStatus,
   type SellerOrderUpdateStatus,
@@ -421,6 +422,7 @@ export default function SellerSalesBrowser({
       const result = await updateSellerOrderStatus(order.orderId, nextStatus);
 
       if (!result.success) {
+        if (await handleApiAuthError(result)) return;
         toast.error("Couldn't update order", {
           description: result.message,
         });

@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Eye, Loader2, MapPin, SearchX, Heart } from "lucide-react";
 import { toast } from "sonner";
 
 import type { PublicListing } from "@/lib/apiActions/listing/listing.action";
+import { handleApiAuthError } from "@/lib/apiActions/clientAuthError";
 import { toggleWishlist } from "@/lib/apiActions/wishLists/wishList.Actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,7 +47,6 @@ export function ListingCard({
   listing: PublicListing & { isInWishlist?: boolean };
   onWishlistChange?: (wishlisted: boolean, listingId: string) => void;
 }) {
-  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [isInWishlist, setIsInWishlistState] = useState(
     listing.isInWishlist ?? false,
@@ -69,11 +68,8 @@ export function ListingCard({
 
       if (!result.success) {
         setIsInWishlistState(wasSaved);
+        if (await handleApiAuthError(result)) return;
         toast.error(result.message);
-
-        if (result.requiresAuth) {
-          router.push("/login");
-        }
         return;
       }
 

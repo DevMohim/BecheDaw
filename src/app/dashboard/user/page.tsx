@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import {
   ArrowRight,
   Bookmark,
@@ -89,6 +90,10 @@ export default async function UserDashboardPage() {
     auth.api.getSession({ headers: requestHeaders }),
     getUserOverview(),
   ]);
+
+  if (!overview.success && overview.code === "UNAUTHORIZED") {
+    redirect("/login");
+  }
 
   const name = session?.user?.name ?? "there";
   const data: UserOverviewData = overview.success

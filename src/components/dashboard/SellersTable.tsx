@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
+import { handleApiAuthError } from "@/lib/apiActions/clientAuthError";
 import {
   updateSellerBan,
   updateSellerStatus,
@@ -299,7 +300,7 @@ export default function SellersTable({
           }));
           toast.success(result.message);
           router.refresh();
-        } else {
+        } else if (!(await handleApiAuthError(result))) {
           toast.error("Action failed", { description: result.message });
         }
       } finally {

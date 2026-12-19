@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+
+import { apiFetch } from "@/lib/apiActions/apiFetch";
 
 export type SellerApplicationStatus = "pending" | "approved" | "rejected";
 export type SellerApplicationFailureCode =
@@ -149,38 +150,6 @@ const mapErrorCode = (status: number): SellerApplicationFailureCode => {
   return "SERVER_ERROR";
 };
 
-async function getRequestContext(): Promise<
-  | { ok: true; baseUrl: string; cookie: string }
-  | { ok: false; result: { success: false; code: SellerApplicationFailureCode; message: string } }
-> {
-  const baseUrl = process.env.BASE_API_URL?.trim().replace(/\/+$/, "");
-
-  if (!baseUrl) {
-    return {
-      ok: false,
-      result: {
-        success: false,
-        code: "CONFIG_ERROR",
-        message: "Seller application service is not configured.",
-      },
-    };
-  }
-
-  const cookie = (await headers()).get("cookie") ?? "";
-  if (!cookie) {
-    return {
-      ok: false,
-      result: {
-        success: false,
-        code: "UNAUTHORIZED",
-        message: "Please sign in to continue.",
-      },
-    };
-  }
-
-  return { ok: true, baseUrl, cookie };
-}
-
 const readEnvelope = async (res: Response): Promise<ApiEnvelope | null> =>
   (await res.json().catch(() => null)) as ApiEnvelope | null;
 
@@ -233,14 +202,8 @@ function normalizeAdminApplication(raw: unknown): AdminSellerApplication {
 /** Returns the signed-in buyer's current seller application. */
 export const getMySellerApplication =
   async (): Promise<MySellerApplicationResult> => {
-    const context = await getRequestContext();
-    if (!context.ok) return context.result;
-
     try {
-      const res = await fetch(`${context.baseUrl}/api/v1/seller-applications/me`, {
-        headers: { cookie: context.cookie },
-        cache: "no-store",
-      });
+      const res = await apiFetch("/api/v1/seller-applications/me");
       const body = await readEnvelope(res);
 
       if (!res.ok || !body?.success) {
@@ -272,14 +235,10 @@ export const getMySellerApplication =
 export const submitSellerApplication = async (
   input: SubmitSellerApplicationInput,
 ): Promise<SubmitSellerApplicationResult> => {
-  const context = await getRequestContext();
-  if (!context.ok) return context.result;
-
   try {
-    const res = await fetch(`${context.baseUrl}/api/v1/seller-applications`, {
+    const res = await apiFetch("/api/v1/seller-applications", {
       method: "POST",
       headers: {
-        cookie: context.cookie,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -287,7 +246,6 @@ export const submitSellerApplication = async (
         businessDescription: input.businessDescription.trim(),
         nidOrDocument: input.nidOrDocument.trim(),
       }),
-      cache: "no-store",
     });
     const body = await readEnvelope(res);
     const data = normalizeMyApplication(body?.data);
@@ -322,9 +280,6 @@ export const submitSellerApplication = async (
 export const getAdminSellerApplications = async (
   filters: AdminSellerApplicationsFilters = {},
 ): Promise<AdminSellerApplicationsResult> => {
-  const context = await getRequestContext();
-  if (!context.ok) return context.result;
-
   const params = new URLSearchParams();
   if (filters.q?.trim()) params.set("q", filters.q.trim().slice(0, 100));
   if (filters.status) params.set("status", filters.status);
@@ -335,12 +290,8 @@ export const getAdminSellerApplications = async (
   const query = params.toString();
 
   try {
-    const res = await fetch(
-      `${context.baseUrl}/api/v1/seller-applications/admin${query ? `?${query}` : ""}`,
-      {
-        headers: { cookie: context.cookie },
-        cache: "no-store",
-      },
+    const res = await apiFetch(
+      `/api/v1/seller-applications/admin${query ? `?${query}` : ""}`,
     );
     const body = await readEnvelope(res);
 
@@ -396,16 +347,12 @@ export const reviewSellerApplication = async (
   applicationId: string,
   payload: { status: "approved" | "rejected"; reviewNote?: string },
 ): Promise<SellerApplicationMutationResult> => {
-  const context = await getRequestContext();
-  if (!context.ok) return context.result;
-
   try {
-    const res = await fetch(
-      `${context.baseUrl}/api/v1/seller-applications/admin/${encodeURIComponent(applicationId)}`,
+    const res = await apiFetch(
+      `/api/v1/seller-applications/admin/${encodeURIComponent(applicationId)}`,
       {
         method: "PATCH",
         headers: {
-          cookie: context.cookie,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -414,7 +361,6 @@ export const reviewSellerApplication = async (
             ? { reviewNote: payload.reviewNote.trim() }
             : {}),
         }),
-        cache: "no-store",
       },
     );
     const body = await readEnvelope(res);

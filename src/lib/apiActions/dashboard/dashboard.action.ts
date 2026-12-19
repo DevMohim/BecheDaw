@@ -1,6 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
+import { apiFetch } from "@/lib/apiActions/apiFetch";
 
 export interface SellerOverviewKpis {
   totalRevenue: number;
@@ -156,32 +156,8 @@ const mapErrorCode = (status: number): SellerOverviewErrorCode => {
  * recent orders, and top listings from the Express backend.
  */
 export const getSellerOverview = async (): Promise<SellerOverviewResult> => {
-  const baseUrl = process.env.BASE_API_URL;
-
-  if (!baseUrl) {
-    return {
-      success: false,
-      code: "CONFIG_ERROR",
-      message: "Dashboard service is not configured. Please try again later.",
-    };
-  }
-
-  const requestHeaders = await headers();
-  const cookie = requestHeaders.get("cookie");
-
-  if (!cookie) {
-    return {
-      success: false,
-      code: "UNAUTHORIZED",
-      message: "Please sign in to view your seller dashboard.",
-    };
-  }
-
   try {
-    const res = await fetch(`${baseUrl}/api/dashboard/seller/overview`, {
-      headers: { cookie },
-      cache: "no-store",
-    });
+    const res = await apiFetch("/api/dashboard/seller/overview");
 
     const body = (await res.json().catch(() => null)) as OverviewEnvelope | null;
 
@@ -281,32 +257,8 @@ function normalizeUserOverview(
  * amount spent, wishlist count, reviews written, and recent orders.
  */
 export const getUserOverview = async (): Promise<UserOverviewResult> => {
-  const baseUrl = process.env.BASE_API_URL;
-
-  if (!baseUrl) {
-    return {
-      success: false,
-      code: "CONFIG_ERROR",
-      message: "Dashboard service is not configured. Please try again later.",
-    };
-  }
-
-  const requestHeaders = await headers();
-  const cookie = requestHeaders.get("cookie");
-
-  if (!cookie) {
-    return {
-      success: false,
-      code: "UNAUTHORIZED",
-      message: "Please sign in to view your dashboard.",
-    };
-  }
-
   try {
-    const res = await fetch(`${baseUrl}/api/v1/dashboard/user/overview`, {
-      headers: { cookie },
-      cache: "no-store",
-    });
+    const res = await apiFetch("/api/v1/dashboard/user/overview");
 
     const body = (await res.json().catch(() => null)) as
       | UserOverviewEnvelope
@@ -398,32 +350,8 @@ function normalizeAdminOverview(
  * aggregation endpoints (users, sellers, listings, revenue, categories).
  */
 export const getAdminOverview = async (): Promise<AdminOverviewResult> => {
-  const baseUrl = process.env.BASE_API_URL;
-
-  if (!baseUrl) {
-    return {
-      success: false,
-      code: "CONFIG_ERROR",
-      message: "Dashboard service is not configured. Please try again later.",
-    };
-  }
-
-  const requestHeaders = await headers();
-  const cookie = requestHeaders.get("cookie");
-
-  if (!cookie) {
-    return {
-      success: false,
-      code: "UNAUTHORIZED",
-      message: "Please sign in to view the admin dashboard.",
-    };
-  }
-
   try {
-    const res = await fetch(`${baseUrl}/api/v1/dashboard/admin/overview`, {
-      headers: { cookie },
-      cache: "no-store",
-    });
+    const res = await apiFetch("/api/v1/dashboard/admin/overview");
 
     const body = (await res.json().catch(() => null)) as
       | AdminOverviewEnvelope

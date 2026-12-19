@@ -99,6 +99,10 @@ export default async function AdminOrdersPage({
     page,
   });
 
+  if (!result.success && result.code === "UNAUTHORIZED") {
+    redirect("/login");
+  }
+
   const initialFilters: AdminOrderFilters = {
     q: query,
     status: statusFilter,

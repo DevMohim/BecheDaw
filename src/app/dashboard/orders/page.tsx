@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
 
 import { getMyOrders } from "@/lib/apiActions/order/order.action";
@@ -46,6 +47,10 @@ export default async function MyOrdersPage({
     q: q || undefined,
     page,
   });
+
+  if (!result.success && result.code === "UNAUTHORIZED") {
+    redirect("/login");
+  }
 
   return (
     <div className="space-y-6">

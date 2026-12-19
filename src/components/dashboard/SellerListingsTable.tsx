@@ -14,6 +14,7 @@ import {
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
+import { handleApiAuthError } from "@/lib/apiActions/clientAuthError";
 import {
   deleteListing,
   type MyListing,
@@ -251,6 +252,7 @@ export default function SellerListingsTable({
       const result = await deleteListing(target._id);
 
       if (!result.success) {
+        if (await handleApiAuthError(result)) return;
         toast.error("Delete failed", { description: result.message });
         return;
       }

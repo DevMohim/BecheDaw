@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 
-import { auth } from "@/lib/auth";
+import { apiFetch } from "@/lib/apiActions/apiFetch";
 
 export type CategoryStatusFilter = "all" | "active" | "inactive";
+
+export type ApiAuthErrorCode = "UNAUTHORIZED" | "FORBIDDEN";
 
 export interface AdminCategory {
   _id: string;
@@ -45,7 +46,7 @@ export type CategoryUpdateInput = Partial<CategoryInput>;
 
 export type CategoryMutationResult =
   | { success: true; message: string; data?: AdminCategory }
-  | { success: false; message: string };
+  | { success: false; message: string; code?: ApiAuthErrorCode };
 
 interface AdminCategoryEnvelope {
   success?: boolean;
@@ -107,17 +108,11 @@ function normalizeMeta(raw?: Partial<AdminCategoryMeta>): AdminCategoryMeta {
   };
 }
 
-async function getAdminContext(): Promise<{ cookie: string; allowed: boolean }> {
-  const requestHeaders = await headers();
-  const session = await auth.api.getSession({ headers: requestHeaders });
-  const user = session?.user as { role?: string | null } | undefined;
-  const cookie = requestHeaders.get("cookie") ?? "";
-
-  return {
-    cookie,
-    allowed: Boolean(user && user.role === "admin" && cookie),
-  };
-}
+const mapAuthCode = (status: number): ApiAuthErrorCode | undefined => {
+  if (status === 401) return "UNAUTHORIZED";
+  if (status === 403) return "FORBIDDEN";
+  return undefined;
+};
 
 function refreshCategoryViews() {
   revalidatePath("/dashboard/admin/categories");
@@ -131,10 +126,6 @@ export const getAdminCategories = async (filters?: {
   q?: string;
   status?: CategoryStatusFilter;
 }): Promise<AdminCategoriesResult | null> => {
-  const baseUrl = process.env.BASE_API_URL;
-  const { cookie, allowed } = await getAdminContext();
-  if (!baseUrl || !allowed) return null;
-
   const params = new URLSearchParams();
   if (filters?.q?.trim()) params.set("q", filters.q.trim());
   if (filters?.status && filters.status !== "all") {
@@ -143,12 +134,8 @@ export const getAdminCategories = async (filters?: {
   const queryString = params.toString();
 
   try {
-    const res = await fetch(
-      `${baseUrl}/api/v1/categories/admin${queryString ? `?${queryString}` : ""}`,
-      {
-        headers: { cookie },
-        cache: "no-store",
-      },
+    const res = await apiFetch(
+      `/api/v1/categories/admin${queryString ? `?${queryString}` : ""}`,
     );
 
     const body = (await res.json().catch(() => null)) as
@@ -174,32 +161,11 @@ async function mutateCategory(
   method: "POST" | "PATCH" | "DELETE",
   payload?: Record<string, unknown>,
 ): Promise<CategoryMutationResult> {
-  const baseUrl = process.env.BASE_API_URL;
-  const { cookie, allowed } = await getAdminContext();
-
-  if (!allowed) {
-    return {
-      success: false,
-      message: "Only admins can manage categories.",
-    };
-  }
-
-  if (!baseUrl) {
-    return {
-      success: false,
-      message: "Category service is not configured. Please try again later.",
-    };
-  }
-
   try {
-    const res = await fetch(`${baseUrl}${path}`, {
+    const res = await apiFetch(path, {
       method,
-      headers: {
-        cookie,
-        ...(payload ? { "Content-Type": "application/json" } : {}),
-      },
+      headers: payload ? { "Content-Type": "application/json" } : undefined,
       body: payload ? JSON.stringify(payload) : undefined,
-      cache: "no-store",
     });
 
     const body = (await res.json().catch(() => null)) as
@@ -210,6 +176,7 @@ async function mutateCategory(
       return {
         success: false,
         message: body?.message ?? "Action failed. Please try again.",
+        code: mapAuthCode(res.status),
       };
     }
 

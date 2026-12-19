@@ -1,8 +1,7 @@
 "use server";
 
-import { headers } from "next/headers";
-
-import { auth } from "@/lib/auth";
+import { apiFetch } from "@/lib/apiActions/apiFetch";
+import type { ApiAuthErrorCode } from "@/lib/apiActions/apiFetch";
 
 export interface Category {
   _id: string;
@@ -24,6 +23,7 @@ export interface CreateListingResult {
   success: boolean;
   message: string;
   data?: { _id?: string };
+  code?: ApiAuthErrorCode;
 }
 
 export interface MyListing {
@@ -54,19 +54,8 @@ interface MyListingsResponse {
  * list on any failure so the page can show a clean empty/error state.
  */
 export const getMyListings = async (): Promise<MyListing[]> => {
-  const requestHeaders = await headers();
-  const cookie = requestHeaders.get("cookie");
-
-  if (!cookie) return [];
-
   try {
-    const res = await fetch(
-      `${process.env.BASE_API_URL}/api/v1/listings/mine`,
-      {
-        headers: { cookie },
-        cache: "no-store",
-      },
-    );
+    const res = await apiFetch("/api/v1/listings/mine");
 
     if (!res.ok) {
       throw new Error(`Get my listings api responded with ${res.status}`);
@@ -82,9 +71,7 @@ export const getMyListings = async (): Promise<MyListing[]> => {
 
 export const getCategories = async (): Promise<Category[]> => {
   try {
-    const res = await fetch(`${process.env.BASE_API_URL}/api/v1/categories`, {
-      cache: "no-store",
-    });
+    const res = await apiFetch("/api/v1/categories", {}, "none");
     if (!res.ok) {
       throw new Error("Get categories api not working");
     }
@@ -100,6 +87,7 @@ export const getCategories = async (): Promise<Category[]> => {
 export interface DeleteListingResult {
   success: boolean;
   message: string;
+  code?: ApiAuthErrorCode;
 }
 
 export type ListingCondition = "new" | "like-new" | "used" | "refurbished";
@@ -273,9 +261,10 @@ export const getPublicListings = async (
   const queryString = params.toString();
 
   try {
-    const res = await fetch(
-      `${process.env.BASE_API_URL}/api/v1/listings${queryString ? `?${queryString}` : ""}`,
-      { cache: "no-store" },
+    const res = await apiFetch(
+      `/api/v1/listings${queryString ? `?${queryString}` : ""}`,
+      {},
+      "none",
     );
 
     if (!res.ok) {
@@ -319,18 +308,13 @@ const MAX_FEATURED_LIMIT = 48;
 export const getFeaturedListings = async (
   limit = 8,
 ): Promise<FeaturedListingsResult> => {
-  const baseUrl = process.env.BASE_API_URL;
-  if (!baseUrl) {
-    console.error("BASE_API_URL is not configured");
-    return { status: "error" };
-  }
-
   const safeLimit = Math.min(Math.max(1, Math.floor(limit)), MAX_FEATURED_LIMIT);
 
   try {
-    const res = await fetch(
-      `${baseUrl}/api/v1/listings?featured=true&limit=${safeLimit}&sort=newest`,
-      { cache: "no-store" },
+    const res = await apiFetch(
+      `/api/v1/listings?featured=true&limit=${safeLimit}&sort=newest`,
+      {},
+      "none",
     );
 
     if (!res.ok) {
@@ -390,28 +374,17 @@ export interface AdminListingsResult {
   meta: ListingMeta;
 }
 
-async function getAdminContext(): Promise<{
-  cookie: string;
-  allowed: boolean;
-}> {
-  const requestHeaders = await headers();
-  const session = await auth.api.getSession({ headers: requestHeaders });
-  const user = session?.user as { role?: string | null } | undefined;
-  const cookie = requestHeaders.get("cookie") ?? "";
-  return {
-    cookie,
-    allowed: Boolean(user && user.role === "admin" && cookie),
-  };
-}
+const mapAuthCode = (status: number): ApiAuthErrorCode | undefined => {
+  if (status === 401) return "UNAUTHORIZED";
+  if (status === 403) return "FORBIDDEN";
+  return undefined;
+};
 
 /** Admin listing browser with server-side search/status filter + meta counts. */
 export const getAdminListings = async (filters?: {
   q?: string;
   status?: string;
 }): Promise<AdminListingsResult | null> => {
-  const { cookie, allowed } = await getAdminContext();
-  if (!allowed) return null;
-
   const params = new URLSearchParams();
   if (filters?.q) params.set("q", filters.q);
   if (filters?.status && filters.status !== "all") {
@@ -420,12 +393,8 @@ export const getAdminListings = async (filters?: {
   const queryString = params.toString();
 
   try {
-    const res = await fetch(
-      `${process.env.BASE_API_URL}/api/v1/listings/admin${queryString ? `?${queryString}` : ""}`,
-      {
-        headers: { cookie },
-        cache: "no-store",
-      },
+    const res = await apiFetch(
+      `/api/v1/listings/admin${queryString ? `?${queryString}` : ""}`,
     );
 
     if (!res.ok) {
@@ -459,28 +428,16 @@ async function adminListingMutation(
   listingId: string,
   init: { method: "PATCH" | "DELETE"; body?: Record<string, unknown> },
 ): Promise<DeleteListingResult> {
-  const { cookie, allowed } = await getAdminContext();
-  if (!allowed) {
-    return { success: false, message: "Only admins can perform this action." };
-  }
-
   if (!OBJECT_ID_REGEX.test(listingId)) {
     return { success: false, message: "Invalid listing id." };
   }
 
   try {
-    const res = await fetch(
-      `${process.env.BASE_API_URL}/api/v1/listings/${listingId}`,
-      {
-        method: init.method,
-        headers: {
-          cookie,
-          ...(init.body ? { "Content-Type": "application/json" } : {}),
-        },
-        body: init.body ? JSON.stringify(init.body) : undefined,
-        cache: "no-store",
-      },
-    );
+    const res = await apiFetch(`/api/v1/listings/${listingId}`, {
+      method: init.method,
+      headers: init.body ? { "Content-Type": "application/json" } : undefined,
+      body: init.body ? JSON.stringify(init.body) : undefined,
+    });
 
     const body = (await res.json().catch(() => null)) as {
       success?: boolean;
@@ -491,6 +448,7 @@ async function adminListingMutation(
       return {
         success: false,
         message: body?.message ?? "Action failed. Please try again.",
+        code: mapAuthCode(res.status),
       };
     }
 
@@ -524,43 +482,14 @@ export const deleteListingAdmin = async (listingId: string) =>
 export const deleteListing = async (
   listingId: string,
 ): Promise<DeleteListingResult> => {
-  const requestHeaders = await headers();
-  const session = await auth.api.getSession({ headers: requestHeaders });
-
-  if (!session?.user) {
-    return { success: false, message: "Please sign in to continue." };
-  }
-
-  const sessionUser = session.user as typeof session.user & {
-    role?: string | null;
-    sellerStatus?: string | null;
-  };
-
-  if (
-    sessionUser.role !== "seller" ||
-    sessionUser.sellerStatus !== "approved"
-  ) {
-    return {
-      success: false,
-      message: "Only approved sellers can delete listings.",
-    };
-  }
-
   if (!OBJECT_ID_REGEX.test(listingId)) {
     return { success: false, message: "Invalid listing id." };
   }
 
-  const cookie = requestHeaders.get("cookie");
-
   try {
-    const res = await fetch(
-      `${process.env.BASE_API_URL}/api/v1/listings/${listingId}`,
-      {
-        method: "DELETE",
-        headers: cookie ? { cookie } : undefined,
-        cache: "no-store",
-      },
-    );
+    const res = await apiFetch(`/api/v1/listings/${listingId}`, {
+      method: "DELETE",
+    });
 
     const body = (await res.json().catch(() => null)) as {
       success?: boolean;
@@ -571,6 +500,7 @@ export const deleteListing = async (
       return {
         success: false,
         message: body?.message ?? "Could not delete listing. Please try again.",
+        code: mapAuthCode(res.status),
       };
     }
 
@@ -599,20 +529,8 @@ export const getSingleListing = async (
     };
   }
 
-  const baseUrl = process.env.BASE_API_URL;
-  if (!baseUrl) {
-    console.error("BASE_API_URL is not configured");
-    return {
-      success: false,
-      code: "CONFIG_ERROR",
-      message: "Server configuration error.",
-    };
-  }
-
   try {
-    const res = await fetch(`${baseUrl}/api/v1/listings/${listingId}`, {
-      cache: "no-store",
-    });
+    const res = await apiFetch(`/api/v1/listings/${listingId}`, {}, "none");
 
     if (res.status === 404) {
       return {
@@ -666,28 +584,6 @@ export const getSingleListing = async (
 export const createListing = async (
   formData: FormData,
 ): Promise<CreateListingResult> => {
-  const requestHeaders = await headers();
-  const session = await auth.api.getSession({ headers: requestHeaders });
-
-  if (!session?.user) {
-    return { success: false, message: "Please sign in to continue." };
-  }
-
-  const sessionUser = session.user as typeof session.user & {
-    role?: string | null;
-    sellerStatus?: string | null;
-  };
-
-  if (
-    sessionUser.role !== "seller" ||
-    sessionUser.sellerStatus !== "approved"
-  ) {
-    return {
-      success: false,
-      message: "Only approved sellers can create listings.",
-    };
-  }
-
   // Only forward whitelisted fields. Identity/status fields are always
   // assigned by the backend and never accepted from the client.
   const payload = new FormData();
@@ -706,14 +602,10 @@ export const createListing = async (
     if (entry instanceof File) payload.append("images", entry);
   }
 
-  const cookie = requestHeaders.get("cookie");
-
   try {
-    const res = await fetch(`${process.env.BASE_API_URL}/api/v1/listings`, {
+    const res = await apiFetch("/api/v1/listings", {
       method: "POST",
-      headers: cookie ? { cookie } : undefined,
       body: payload,
-      cache: "no-store",
     });
 
     const body = (await res.json().catch(() => null)) as {
@@ -726,6 +618,7 @@ export const createListing = async (
       return {
         success: false,
         message: body?.message ?? "Could not create listing. Please try again.",
+        code: mapAuthCode(res.status),
       };
     }
 

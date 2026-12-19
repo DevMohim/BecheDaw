@@ -33,6 +33,7 @@ import {
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
+import { handleApiAuthError } from "@/lib/apiActions/clientAuthError";
 import {
   reviewSellerApplication,
   type AdminSellerApplication,
@@ -465,6 +466,7 @@ export default function AdminSellerApplications({
         );
 
         if (!result.success) {
+          if (await handleApiAuthError(result)) return;
           toast.error("Could not review application", {
             description: result.message,
           });

@@ -3,6 +3,7 @@ import { MongoClient, ObjectId } from "mongodb";
 import { APIError } from "better-auth/api";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { z } from "zod";
+import { jwt } from "better-auth/plugins";
 
 const client = new MongoClient(
   process.env.MONGODB_URI ?? "mongodb://localhost:27017/database",
@@ -125,4 +126,14 @@ export const auth = betterAuth({
       },
     },
   },
+  plugins:[
+    jwt()
+  ], 
+  session: {
+    cookieCache: {
+      enabled: true,
+      strategy: 'jwt',
+      maxAge: 7 * 24 * 60 * 60
+    }
+  }
 });

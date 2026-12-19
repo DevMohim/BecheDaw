@@ -95,6 +95,11 @@ export default async function AdminDashboardPage() {
   }
 
   const overview = await getAdminOverview();
+
+  if (!overview.success && overview.code === "UNAUTHORIZED") {
+    redirect("/login");
+  }
+
   const kpis = overview.success ? overview.data.kpis : EMPTY_KPIS;
   const name = session?.user?.name ?? "Admin";
 

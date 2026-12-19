@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Heart, Loader2, MapPin } from "lucide-react";
 import { toast } from "sonner";
 
 import type { PublicListing } from "@/lib/apiActions/listing/listing.action";
+import { handleApiAuthError } from "@/lib/apiActions/clientAuthError";
 import { toggleWishlist } from "@/lib/apiActions/wishLists/wishList.Actions";
 import { cn } from "@/lib/utils";
 
@@ -107,7 +107,6 @@ function FeaturedListingCard({
   index: number;
 }) {
   const reduceMotion = useReducedMotion();
-  const router = useRouter();
   const [saved, setSaved] = useState(listing.isInWishlist ?? false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -123,8 +122,8 @@ function FeaturedListingCard({
 
       if (!result.success) {
         setSaved(wasSaved);
+        if (await handleApiAuthError(result)) return;
         toast.error(result.message);
-        if (result.requiresAuth) router.push("/login");
         return;
       }
 

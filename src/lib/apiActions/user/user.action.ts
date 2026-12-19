@@ -2,6 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 
+import { apiFetch } from "@/lib/apiActions/apiFetch";
+import type { ApiAuthErrorCode } from "@/lib/apiActions/apiFetch";
+
 export type SellerStatus = "pending" | "approved" | "rejected";
 
 export interface Seller {
@@ -47,6 +50,7 @@ export interface SellerResponse {
 export interface SellerMutationResult {
   success: boolean;
   message: string;
+  code?: ApiAuthErrorCode;
 }
 
 const buildFilterQuery = (filters?: { q?: string; status?: string }) => {
@@ -60,13 +64,18 @@ const buildFilterQuery = (filters?: { q?: string; status?: string }) => {
   return query ? `?${query}` : "";
 };
 
+const mapAuthCode = (status: number): ApiAuthErrorCode | undefined => {
+  if (status === 401) return "UNAUTHORIZED";
+  if (status === 403) return "FORBIDDEN";
+  return undefined;
+};
+
 export const getSellers = async (
   filters?: SellerFilters,
 ): Promise<SellerResponse | undefined> => {
   try {
-    const res = await fetch(
-      `${process.env.BASE_API_URL}/api/v1/allUsers/sellers${buildFilterQuery(filters)}`,
-      { cache: "no-store" },
+    const res = await apiFetch(
+      `/api/v1/allUsers/sellers${buildFilterQuery(filters)}`,
     );
     if (!res.ok) {
       throw new Error("Get user api not working");
@@ -84,14 +93,11 @@ const updateSeller = async (
   payload: { sellerStatus?: SellerStatus; isBanned?: boolean },
 ): Promise<SellerMutationResult> => {
   try {
-    const res = await fetch(
-      `${process.env.BASE_API_URL}/api/v1/allUsers/sellers/${id}`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      },
-    );
+    const res = await apiFetch(`/api/v1/allUsers/sellers/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
 
     const body = (await res.json().catch(() => null)) as
       | { success?: boolean; message?: string }
@@ -101,6 +107,7 @@ const updateSeller = async (
       return {
         success: false,
         message: body?.message ?? "Could not update seller. Please try again.",
+        code: mapAuthCode(res.status),
       };
     }
 
@@ -162,9 +169,8 @@ export const getUsers = async (
   filters?: UserFilters,
 ): Promise<UserResponse | undefined> => {
   try {
-    const res = await fetch(
-      `${process.env.BASE_API_URL}/api/v1/allUsers/users${buildFilterQuery(filters)}`,
-      { cache: "no-store" },
+    const res = await apiFetch(
+      `/api/v1/allUsers/users${buildFilterQuery(filters)}`,
     );
     if (!res.ok) {
       throw new Error("Get users api not working");
@@ -183,14 +189,11 @@ const updateUser = async (
   options: { revalidateSellers?: boolean } = {},
 ): Promise<SellerMutationResult> => {
   try {
-    const res = await fetch(
-      `${process.env.BASE_API_URL}/api/v1/allUsers/users/${id}`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      },
-    );
+    const res = await apiFetch(`/api/v1/allUsers/users/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
 
     const body = (await res.json().catch(() => null)) as
       | { success?: boolean; message?: string }
@@ -200,6 +203,7 @@ const updateUser = async (
       return {
         success: false,
         message: body?.message ?? "Could not update user. Please try again.",
+        code: mapAuthCode(res.status),
       };
     }
 

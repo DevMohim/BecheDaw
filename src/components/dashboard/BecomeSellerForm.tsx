@@ -15,6 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 
+import { handleApiAuthError } from "@/lib/apiActions/clientAuthError";
 import {
   submitSellerApplication,
   type MySellerApplication,
@@ -87,6 +88,7 @@ export default function BecomeSellerForm({
       const result = await submitSellerApplication(values);
 
       if (!result.success) {
+        if (await handleApiAuthError(result)) return;
         setServerError(result.message);
         return;
       }

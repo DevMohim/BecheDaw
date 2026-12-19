@@ -1,8 +1,8 @@
 "use server";
 
-import { headers } from "next/headers";
-
 import type { PublicListing } from "@/lib/apiActions/listing/listing.action";
+import { apiFetch } from "@/lib/apiActions/apiFetch";
+import type { ApiAuthErrorCode } from "@/lib/apiActions/apiFetch";
 
 const OBJECT_ID_REGEX = /^[a-f\d]{24}$/i;
 
@@ -14,18 +14,16 @@ export type WishlistToggleResult =
       wishlist: string[];
       message: string;
     }
-  | { success: false; requiresAuth?: boolean; message: string };
+  | {
+      success: false;
+      requiresAuth?: boolean;
+      code?: ApiAuthErrorCode;
+      message: string;
+    };
 
 export type WishlistListResult =
   | { status: "ok"; data: PublicListing[]; count: number }
-  | { status: "error"; message: string };
-
-const getBaseUrl = () => process.env.BASE_API_URL;
-
-async function getCookieHeaders(): Promise<{ cookie: string } | null> {
-  const cookie = (await headers()).get("cookie");
-  return cookie ? { cookie } : null;
-}
+  | { status: "error"; message: string; code?: ApiAuthErrorCode };
 
 const toIdString = (value: unknown): string => {
   if (typeof value === "string") return value;
@@ -64,15 +62,8 @@ const toPublicListing = (raw: Record<string, unknown>): PublicListing => ({
 
 /** Wishlisted listing ids for the signed-in user (empty when signed out). */
 export const getWishlistIds = async (): Promise<string[]> => {
-  const baseUrl = getBaseUrl();
-  const auth = await getCookieHeaders();
-  if (!baseUrl || !auth) return [];
-
   try {
-    const res = await fetch(`${baseUrl}/api/v1/wishlist`, {
-      headers: auth,
-      cache: "no-store",
-    });
+    const res = await apiFetch("/api/v1/wishlist");
 
     if (!res.ok) {
       throw new Error(`Get wishlist api responded with ${res.status}`);
@@ -92,15 +83,8 @@ export const getWishlistIds = async (): Promise<string[]> => {
 
 /** Wishlist size for the user dashboard (0 when signed out). */
 export const getWishlistCount = async (): Promise<number> => {
-  const baseUrl = getBaseUrl();
-  const auth = await getCookieHeaders();
-  if (!baseUrl || !auth) return 0;
-
   try {
-    const res = await fetch(`${baseUrl}/api/v1/wishlist/count`, {
-      headers: auth,
-      cache: "no-store",
-    });
+    const res = await apiFetch("/api/v1/wishlist/count");
 
     if (!res.ok) {
       throw new Error(`Get wishlist count api responded with ${res.status}`);
@@ -116,22 +100,24 @@ export const getWishlistCount = async (): Promise<number> => {
 
 /** Full wishlist listings for the dashboard wishlist page. */
 export const getMyWishlist = async (): Promise<WishlistListResult> => {
-  const baseUrl = getBaseUrl();
-  const auth = await getCookieHeaders();
-
-  if (!baseUrl) {
-    return { status: "error", message: "Wishlist service is not configured." };
-  }
-
-  if (!auth) {
-    return { status: "error", message: "Please sign in to view your wishlist." };
-  }
-
   try {
-    const res = await fetch(`${baseUrl}/api/v1/wishlist`, {
-      headers: auth,
-      cache: "no-store",
-    });
+    const res = await apiFetch("/api/v1/wishlist");
+
+    if (res.status === 401) {
+      return {
+        status: "error",
+        code: "UNAUTHORIZED",
+        message: "Please sign in to view your wishlist.",
+      };
+    }
+
+    if (res.status === 403) {
+      return {
+        status: "error",
+        code: "FORBIDDEN",
+        message: "You do not have permission to view this wishlist.",
+      };
+    }
 
     if (!res.ok) {
       throw new Error(`Get wishlist api responded with ${res.status}`);
@@ -164,34 +150,14 @@ export const getMyWishlist = async (): Promise<WishlistListResult> => {
 export const toggleWishlist = async (
   listingId: string,
 ): Promise<WishlistToggleResult> => {
-  const baseUrl = getBaseUrl();
-  const auth = await getCookieHeaders();
-
-  if (!baseUrl) {
-    return { success: false, message: "Wishlist service is not configured." };
-  }
-
-  if (!auth) {
-    return {
-      success: false,
-      requiresAuth: true,
-      message: "Please sign in to save items.",
-    };
-  }
-
   if (!OBJECT_ID_REGEX.test(listingId)) {
     return { success: false, message: "Invalid listing id." };
   }
 
   try {
-    const res = await fetch(
-      `${baseUrl}/api/v1/wishlist/toggle/${listingId}`,
-      {
-        method: "PATCH",
-        headers: auth,
-        cache: "no-store",
-      },
-    );
+    const res = await apiFetch(`/api/v1/wishlist/toggle/${listingId}`, {
+      method: "PATCH",
+    });
 
     const body = (await res.json().catch(() => null)) as {
       success?: boolean;
@@ -205,7 +171,17 @@ export const toggleWishlist = async (
       return {
         success: false,
         requiresAuth: true,
+        code: "UNAUTHORIZED",
         message: body?.message ?? "Please sign in to save items.",
+      };
+    }
+
+    if (res.status === 403) {
+      return {
+        success: false,
+        code: "FORBIDDEN",
+        message:
+          body?.message ?? "You do not have permission to update wishlist.",
       };
     }
 
