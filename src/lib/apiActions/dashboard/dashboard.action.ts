@@ -335,3 +335,120 @@ export const getUserOverview = async (): Promise<UserOverviewResult> => {
     };
   }
 };
+
+export interface AdminOverviewKpis {
+  totalUsers: number;
+  bannedUsers: number;
+  totalSellers: number;
+  approvedSellers: number;
+  pendingSellers: number;
+  totalListings: number;
+  pendingListings: number;
+  totalOrders: number;
+  paidOrders: number;
+  platformRevenue: number;
+  totalCategories: number;
+  activeCategories: number;
+}
+
+export interface AdminOverviewData {
+  kpis: AdminOverviewKpis;
+}
+
+export type AdminOverviewResult =
+  | { success: true; data: AdminOverviewData }
+  | {
+      success: false;
+      code: SellerOverviewErrorCode;
+      message: string;
+    };
+
+interface AdminOverviewEnvelope {
+  success?: boolean;
+  message?: string;
+  data?: { kpis?: Partial<AdminOverviewKpis> };
+}
+
+function normalizeAdminOverview(
+  data: NonNullable<AdminOverviewEnvelope["data"]>,
+): AdminOverviewData {
+  const kpis = data.kpis ?? {};
+  const count = (value: unknown) => Math.max(0, Math.trunc(toNumber(value)));
+
+  return {
+    kpis: {
+      totalUsers: count(kpis.totalUsers),
+      bannedUsers: count(kpis.bannedUsers),
+      totalSellers: count(kpis.totalSellers),
+      approvedSellers: count(kpis.approvedSellers),
+      pendingSellers: count(kpis.pendingSellers),
+      totalListings: count(kpis.totalListings),
+      pendingListings: count(kpis.pendingListings),
+      totalOrders: count(kpis.totalOrders),
+      paidOrders: count(kpis.paidOrders),
+      platformRevenue: Math.max(0, toNumber(kpis.platformRevenue)),
+      totalCategories: count(kpis.totalCategories),
+      activeCategories: count(kpis.activeCategories),
+    },
+  };
+}
+
+/**
+ * Fetches platform-wide admin overview metrics computed by the backend
+ * aggregation endpoints (users, sellers, listings, revenue, categories).
+ */
+export const getAdminOverview = async (): Promise<AdminOverviewResult> => {
+  const baseUrl = process.env.BASE_API_URL;
+
+  if (!baseUrl) {
+    return {
+      success: false,
+      code: "CONFIG_ERROR",
+      message: "Dashboard service is not configured. Please try again later.",
+    };
+  }
+
+  const requestHeaders = await headers();
+  const cookie = requestHeaders.get("cookie");
+
+  if (!cookie) {
+    return {
+      success: false,
+      code: "UNAUTHORIZED",
+      message: "Please sign in to view the admin dashboard.",
+    };
+  }
+
+  try {
+    const res = await fetch(`${baseUrl}/api/v1/dashboard/admin/overview`, {
+      headers: { cookie },
+      cache: "no-store",
+    });
+
+    const body = (await res.json().catch(() => null)) as
+      | AdminOverviewEnvelope
+      | null;
+
+    if (!res.ok || !body?.success || !body.data) {
+      return {
+        success: false,
+        code: mapErrorCode(res.status),
+        message:
+          body?.message ??
+          "Could not load the admin overview. Please try again.",
+      };
+    }
+
+    return {
+      success: true,
+      data: normalizeAdminOverview(body.data),
+    };
+  } catch (error) {
+    console.error("getAdminOverview error", error);
+    return {
+      success: false,
+      code: "NETWORK_ERROR",
+      message: "Could not reach the server. Please try again.",
+    };
+  }
+};
