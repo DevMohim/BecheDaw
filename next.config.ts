@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    authInterrupts: true,
     serverActions: {
       bodySizeLimit: "30mb",
     },

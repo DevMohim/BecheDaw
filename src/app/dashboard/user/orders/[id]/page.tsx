@@ -114,7 +114,7 @@ export default async function OrderDetailPage({ params }: Props) {
   const isSellerViewing = sessionUser.role === "seller";
   const backHref = isSellerViewing
     ? "/dashboard/seller/purchases"
-    : "/dashboard/orders";
+    : "/dashboard/user/orders";
 
   const result = await getOrderById(id);
 

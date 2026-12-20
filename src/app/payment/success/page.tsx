@@ -39,7 +39,7 @@ export default async function PaymentSuccessPage({
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Link
-            href="/dashboard/orders"
+            href="/dashboard/user/orders"
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#15803D] focus-visible:ring-2 focus-visible:ring-[#16A34A]/40 focus-visible:ring-offset-2 focus-visible:outline-none"
           >
             <ClipboardList className="h-4 w-4" aria-hidden="true" />

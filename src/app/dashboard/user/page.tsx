@@ -114,7 +114,7 @@ export default async function UserDashboardPage() {
       label: "Total Orders",
       value: String(kpis.totalOrders),
       icon: ShoppingBag,
-      href: "/dashboard/orders",
+      href: "/dashboard/user/orders",
     },
     {
       label: "Amount Spent",
@@ -203,7 +203,7 @@ export default async function UserDashboardPage() {
               </div>
               {kpis.totalOrders > 0 ? (
                 <Button asChild variant="outline" size="sm" className="shrink-0">
-                  <Link href="/dashboard/orders">
+                  <Link href="/dashboard/user/orders">
                     View all
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
@@ -250,7 +250,7 @@ export default async function UserDashboardPage() {
                   return (
                     <li key={order.orderId || `${order.listingId}-${order.createdAt}`}>
                       <Link
-                        href="/dashboard/orders"
+                        href="/dashboard/user/orders"
                         className="group flex items-center gap-3 rounded-xl border border-[#E2E8F0] p-3 transition-colors hover:border-[#16A34A]/40 hover:bg-[#F8FAFC]"
                       >
                         <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#F1F5F9] text-[#94A3B8]">

@@ -1,32 +1,40 @@
+import Link from "next/link";
+import { Home, LogIn, ShieldAlert } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 
 export default function UnauthorizedPage() {
   return (
-    <main className="min-h-screen flex items-center justify-center bg-[#F8FAFC] px-4 py-12">
-      <div className="text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-amber-100 text-amber-700 mb-6">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="h-7 w-7"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path d="M12 1v3M12 21v3M4.93 4.93l2.83 2.83a2 2 0 1 1 2.83 2.83M2 12h3m15.56 4.48l2.83 2.83a2 2 0 1 1 2.83 2.83M2 12h3m-7.08-7.08l2.83-2.83a2 2 0 1 1 2.83 2.83M9 10h.01M15 10h.01M 9 7v.01M 15 7v.01M 12 3v.01" />
-          </svg>
+    <div className="flex min-h-[70vh] items-center justify-center bg-[#F8FAFC] px-4 py-16">
+      <div className="w-full max-w-lg rounded-xl border border-[#E2E8F0] bg-white p-8 text-center shadow-sm sm:p-10">
+        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-xl bg-[#F59E0B]/10 text-[#B45309]">
+          <ShieldAlert aria-hidden="true" className="h-8 w-8" />
         </span>
-        <h2 className="font-heading text-2xl font-bold text-[#0F172A] mb-2">
-          Unauthorized
-        </h2>
-        <p className="text-[#64748B] mb-8 max-w-md mx-auto">
-          You don't have permission to view this page. Please sign in or return
-          to the home page.
+        <p className="mt-6 font-heading text-xs font-bold tracking-widest text-[#B45309] uppercase">
+          Error 401
         </p>
-        <Button variant="default" className="mt-4" onClick={() => window.history.back()}>
-          Go Back
-        </Button>
+        <h1 className="mt-2 font-heading text-2xl font-extrabold tracking-tight text-[#0F172A] sm:text-3xl">
+          Sign in required
+        </h1>
+        <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#64748B]">
+          You need to sign in to view this page. Please sign in with your
+          BecheDaw account or return to the home page.
+        </p>
+        <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+          <Button asChild>
+            <Link href="/login">
+              <LogIn aria-hidden="true" className="h-4 w-4" />
+              Sign in
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/">
+              <Home aria-hidden="true" className="h-4 w-4" />
+              Return Home
+            </Link>
+          </Button>
+        </div>
       </div>
-    </main>
+    </div>
   );
 }

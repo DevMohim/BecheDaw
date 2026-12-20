@@ -55,7 +55,7 @@ export function getRoleLinks(role?: string | null): RoleLink[] {
 
   links.push(
     { label: "Dashboard", href: "/dashboard/user", icon: LayoutDashboard },
-    { label: "My Orders", href: "/dashboard/orders", icon: ShoppingBag },
+    { label: "My Orders", href: "/dashboard/user/orders", icon: ShoppingBag },
     { label: "Profile Settings", href: "/dashboard/user/profile", icon: Settings },
   );
   return links;
