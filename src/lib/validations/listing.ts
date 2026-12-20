@@ -18,7 +18,7 @@ export const conditionLabels: Record<(typeof LISTING_CONDITIONS)[number], string
     refurbished: "Refurbished",
   };
 
-export const listingSchema = z.object({
+const listingFields = {
   title: z
     .string()
     .trim()
@@ -42,29 +42,62 @@ export const listingSchema = z.object({
     .trim()
     .min(2, "Location is required")
     .max(120, "Location must be at most 120 characters"),
-  images: z
-    .array(z.instanceof(File, { message: "Invalid image file" }))
-    .min(1, "Add at least one image")
-    .max(
-      MAX_LISTING_IMAGES,
-      `You can upload at most ${MAX_LISTING_IMAGES} images`,
-    )
-    .superRefine((files, ctx) => {
-      for (const file of files) {
-        if (!file.type.startsWith("image/")) {
-          ctx.addIssue({
-            code: "custom",
-            message: `${file.name} is not an image file`,
-          });
-        }
-        if (file.size > MAX_LISTING_IMAGE_SIZE) {
-          ctx.addIssue({
-            code: "custom",
-            message: `${file.name} is larger than 5MB`,
-          });
-        }
+};
+
+const imageFilesSchema = z
+  .array(z.instanceof(File, { message: "Invalid image file" }))
+  .max(
+    MAX_LISTING_IMAGES,
+    `You can upload at most ${MAX_LISTING_IMAGES} images`,
+  )
+  .superRefine((files, ctx) => {
+    for (const file of files) {
+      if (!file.type.startsWith("image/")) {
+        ctx.addIssue({
+          code: "custom",
+          message: `${file.name} is not an image file`,
+        });
       }
-    }),
+      if (file.size > MAX_LISTING_IMAGE_SIZE) {
+        ctx.addIssue({
+          code: "custom",
+          message: `${file.name} is larger than 5MB`,
+        });
+      }
+    }
+  });
+
+export const listingSchema = z.object({
+  ...listingFields,
+  images: imageFilesSchema.min(1, "Add at least one image"),
 });
 
+/**
+ * Edit form: the seller can keep existing images, remove them, and upload new
+ * files, as long as the combined total stays between 1 and MAX_LISTING_IMAGES.
+ */
+export const editListingSchema = z
+  .object({
+    ...listingFields,
+    existingImages: z.array(z.string()),
+    images: imageFilesSchema,
+  })
+  .superRefine((data, ctx) => {
+    const total = data.existingImages.length + data.images.length;
+    if (total < 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["images"],
+        message: "Add at least one image",
+      });
+    } else if (total > MAX_LISTING_IMAGES) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["images"],
+        message: `You can upload at most ${MAX_LISTING_IMAGES} images`,
+      });
+    }
+  });
+
 export type CreateListingValues = z.infer<typeof listingSchema>;
+export type EditListingValues = z.infer<typeof editListingSchema>;

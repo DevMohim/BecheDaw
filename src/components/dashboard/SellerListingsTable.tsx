@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Eye,
   Loader2,
   MapPin,
   Package,
+  Pencil,
   Tag,
   Trash2,
   Wrench,
@@ -71,6 +73,10 @@ function getStatusMeta(status: string) {
 
 function canDelete(status: string) {
   return status === "pending" || status === "rejected";
+}
+
+function canEdit(status: string) {
+  return status !== "sold";
 }
 
 function ListingThumb({ listing }: { listing: MyListing }) {
@@ -210,7 +216,7 @@ function ListingDetail({ listing }: { listing: MyListing }) {
         {listing.status === "active" &&
           "This listing is live and visible to buyers."}
         {listing.status === "rejected" &&
-          "This listing was rejected by admin. You can delete it and create a new one."}
+          "This listing was rejected by admin. Edit it to resubmit for review, or delete it."}
         {listing.status === "sold" && "This listing has been marked as sold."}
         <span className="mt-1.5 block text-[11px] text-[#94A3B8]">
           Submitted on {formatDate(listing.createdAt)}
@@ -365,6 +371,34 @@ export default function SellerListingsTable({
                             <Eye className="h-3.5 w-3.5" />
                             Review
                           </Button>
+                          {canEdit(listing.status) ? (
+                            <Button
+                              asChild
+                              variant="outline"
+                              size="sm"
+                              className="h-7 gap-1 px-2.5 text-[11px]"
+                            >
+                              <Link
+                                href={`/dashboard/seller/listings/${listing._id}/edit`}
+                                title="Edit listing"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                Edit
+                              </Link>
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 gap-1 px-2.5 text-[11px]"
+                              disabled
+                              title="Sold listings can no longer be edited"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              Edit
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             variant="destructive"
