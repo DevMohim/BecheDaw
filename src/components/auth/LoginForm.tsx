@@ -39,9 +39,10 @@ function GoogleIcon() {
 
 export default function LoginForm() {
   const router = useRouter();
-  const [status, setStatus] = useState<{ type: "success" | "error"; text: string } | null>(
-    null,
-  );
+  const [status, setStatus] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const {
     register,
@@ -84,7 +85,9 @@ export default function LoginForm() {
       "callbackUrl",
     );
     const destination =
-      callbackUrl && callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")
+      callbackUrl &&
+      callbackUrl.startsWith("/") &&
+      !callbackUrl.startsWith("//")
         ? callbackUrl
         : "/";
 
@@ -92,10 +95,20 @@ export default function LoginForm() {
     router.refresh();
   };
 
-  const handleGoogle = () => {
-    toast.info("Google sign-in coming soon", {
-      description: "Continue with email for now.",
-    });
+  const handleGoogle = async () => {
+    try {
+      const data = await authClient.signIn.social({
+        provider: "google",
+      });
+
+      if(!data) {
+        throw new Error('Failed to google sign in')
+      }
+      toast.info("Sign In successfull");
+    } catch (error) {
+      console.error(error)
+      throw new Error("Failed to google auth connection")
+    }
   };
 
   return (

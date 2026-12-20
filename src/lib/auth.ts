@@ -20,6 +20,12 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  socialProviders: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID as string,
+      clientSecret: process.env.GOOGLE_SECREC_KEY as string
+    },
+  },
   user: {
     additionalFields: {
       role: {
@@ -126,14 +132,12 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins:[
-    jwt()
-  ], 
+  plugins: [jwt()],
   session: {
     cookieCache: {
       enabled: true,
-      strategy: 'jwt',
-      maxAge: 7 * 24 * 60 * 60
-    }
-  }
+      strategy: "jwt",
+      maxAge: 7 * 24 * 60 * 60,
+    },
+  },
 });
