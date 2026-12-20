@@ -6,7 +6,6 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { getMyReviews } from "@/lib/apiActions/review/review.action";
 import { RetryButton } from "@/components/shared/RetryButton";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Star } from "lucide-react";
@@ -64,9 +63,14 @@ export default async function DashboardUserReviewsPage() {
                 aria-hidden="true"
               />
               <p className="text-[#64748B] text-sm">
-                No reviews yet. Go <a href="/dashboard/user/orders" className="text-[#16A34A] font-medium">
+                No reviews yet. Go{" "}
+                <Link
+                  href="/dashboard/user/orders"
+                  className="font-medium text-[#16A34A] hover:text-[#15803D]"
+                >
                   browse your orders
-                </a> and mark delivered orders as received to leave a review.
+                </Link>{" "}
+                and mark delivered orders as received to leave a review.
               </p>
             </CardContent>
           </Card>
@@ -81,10 +85,7 @@ export default async function DashboardUserReviewsPage() {
                   <div className="flex items-start gap-3">
                     <div className="flex-shrink-0">
                       <Star
-                        className={`h-5 w-5 ${
-                          // Display 5 stars total, filled up to rating
-                          ""
-                        }`}
+                        className="h-5 w-5 text-[#F59E0B]"
                         aria-hidden="true"
                       />
                     </div>

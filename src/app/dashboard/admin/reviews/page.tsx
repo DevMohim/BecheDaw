@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/lib/auth";
 import { getAdminReviews } from "@/lib/apiActions/review/review.action";
 import { RetryButton } from "@/components/shared/RetryButton";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Star, TriangleAlert } from "lucide-react";
@@ -82,7 +80,7 @@ export default async function AdminReviewsPage() {
             ) : (
               <div className="overflow-x-auto">
                 <div className="space-y-4">
-                  {reviews.map((review, index) => (
+                  {reviews.map((review) => (
                     <div
                       key={review._id}
                       className="rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-sm"
