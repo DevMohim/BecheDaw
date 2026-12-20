@@ -15,7 +15,7 @@ import {
   Send,
 } from "lucide-react";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
+const API_BASE = process.env.BASE_API_URL ?? "http://localhost:5000";
 
 // Fill these in with your real details. Empty values are hidden on the page.
 const CONTACT_INFO = {
