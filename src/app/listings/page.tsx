@@ -37,7 +37,8 @@ export default async function ListingsPage({
 }) {
   const params = await searchParams;
 
-  const q = firstString(params.q).trim();
+  // `q` is canonical; `search` is accepted as a legacy alias for old links.
+  const q = firstString(params.q || params.search).trim();
   const categoryId = firstString(params.categoryId).trim();
   const rawCondition = firstString(params.condition).toLowerCase();
   const condition = (CONDITION_VALUES as readonly string[]).includes(

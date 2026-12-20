@@ -416,7 +416,7 @@ export default function ListingsBrowser({
             type="search"
             value={filters.q}
             onChange={(event) => patchFilters({ q: event.target.value })}
-            placeholder="Search listings by title or description…"
+            placeholder="Search by listing or category name…"
             aria-label="Search listings"
             className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-white pr-3 pl-9 text-sm text-[#0F172A] shadow-sm outline-none transition-colors placeholder:text-[#94A3B8] focus:border-[#16A34A] focus:ring-2 focus:ring-[#16A34A]/20"
           />

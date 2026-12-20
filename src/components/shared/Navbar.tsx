@@ -1,8 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import {
+  Suspense,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Loader2, LogOut, Menu, Recycle, Search } from "lucide-react";
 import { toast } from "sonner";
 
@@ -55,39 +61,106 @@ function Brand() {
   );
 }
 
-function SearchForm({
-  id,
-  className,
-  onSubmitted,
-}: {
+interface SearchFormProps {
   id: string;
   className?: string;
   onSubmitted?: () => void;
+}
+
+function SearchFormView({
+  id,
+  className,
+  onSubmitted,
+  value,
+  onChange,
+  inputRef,
+}: SearchFormProps & {
+  value?: string;
+  onChange?: (value: string) => void;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }) {
+  const router = useRouter();
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    // Works for both the controlled (hydrated) input and the static Suspense
+    // fallback, where the value is read from the form itself.
+    const formValue = value ?? String(new FormData(event.currentTarget).get("q") ?? "");
+    const term = formValue.trim();
+
+    onSubmitted?.();
+    inputRef?.current?.blur();
+
+    // A navbar search is a fresh global search: drop any other listing filters
+    // and start from page 1.
+    router.push(term ? `/listings?q=${encodeURIComponent(term)}` : "/listings");
+  };
+
   return (
     <form
       action="/listings"
       method="GET"
       role="search"
-      onSubmit={onSubmitted}
+      onSubmit={handleSubmit}
       className={cn("relative min-w-0", className)}
     >
       <label htmlFor={id} className="sr-only">
-        Search products
+        Search listings by name or category
       </label>
       <Search
         className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#64748B]"
         aria-hidden="true"
       />
       <input
+        ref={inputRef}
         id={id}
         type="search"
-        name="search"
-        placeholder="Search products..."
+        name="q"
+        value={value}
+        onChange={onChange ? (event) => onChange(event.target.value) : undefined}
+        placeholder="Search products or categories..."
+        aria-label="Search listings by name or category"
         autoComplete="off"
+        maxLength={100}
         className="h-10 w-full min-w-0 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] pr-3 pl-9 text-sm text-[#0F172A] placeholder:text-[#64748B] transition-all outline-none focus:border-[#16A34A] focus:bg-white focus:ring-2 focus:ring-[#16A34A]/20"
       />
     </form>
+  );
+}
+
+function SearchFormInner(props: SearchFormProps) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlQuery = pathname === "/listings" ? (searchParams.get("q") ?? "") : "";
+  const [value, setValue] = useState(urlQuery);
+  const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Keep the navbar in sync with the active search (navbar submit, in-page
+  // search box, back/forward, or navigating away from /listings).
+  if (urlQuery !== prevUrlQuery) {
+    setPrevUrlQuery(urlQuery);
+    setValue(urlQuery);
+  }
+
+  return (
+    <SearchFormView
+      {...props}
+      value={value}
+      onChange={setValue}
+      inputRef={inputRef}
+    />
+  );
+}
+
+function SearchForm(props: SearchFormProps) {
+  // useSearchParams() requires a Suspense boundary in the root layout so
+  // statically rendered routes can still be built.
+  return (
+    <Suspense fallback={<SearchFormView {...props} />}>
+      <SearchFormInner {...props} />
+    </Suspense>
   );
 }
 
