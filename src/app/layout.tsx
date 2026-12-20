@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import "./globals.css";
 import Navbar from "@/components/shared/Navbar";
 import Footer from "@/components/shared/Footer";
+import ChatbotWidget from "@/components/chat/ChatbotWidget";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -37,9 +38,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />
+        <ChatbotWidget />
         <Toaster
           position="bottom-right"
           duration={1000}
+          offset={{ bottom: 80, right: 24 }}
+          mobileOffset={{ bottom: 72, right: 16 }}
           richColors
           toastOptions={{
             style: {
