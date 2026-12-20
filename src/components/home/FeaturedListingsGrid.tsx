@@ -20,6 +20,21 @@ const CONDITION_LABEL: Record<string, string> = {
 
 const SKELETON_COUNT = 8;
 
+const gridContainer = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.08 } },
+};
+
+const gridCard = {
+  hidden: { opacity: 0, y: 18, scale: 0.98 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] as const },
+  },
+};
+
 export function formatPrice(value: number) {
   return new Intl.NumberFormat("en-BD").format(value);
 }
@@ -101,10 +116,8 @@ function ListingImage({ src, title }: { src?: string; title: string }) {
 
 function FeaturedListingCard({
   listing,
-  index,
 }: {
   listing: PublicListing & { isInWishlist?: boolean };
-  index: number;
 }) {
   const reduceMotion = useReducedMotion();
   const [saved, setSaved] = useState(listing.isInWishlist ?? false);
@@ -142,13 +155,6 @@ function FeaturedListingCard({
 
   return (
     <motion.article
-      initial={reduceMotion ? false : { opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: 0.35,
-        delay: Math.min(index, 8) * 0.05,
-        ease: [0.22, 1, 0.36, 1],
-      }}
       whileHover={
         reduceMotion ? undefined : { y: -3, transition: { duration: 0.2 } }
       }
@@ -228,13 +234,25 @@ export function FeaturedListingsGrid({
 }: {
   listings: Array<PublicListing & { isInWishlist?: boolean }>;
 }) {
+  const reduceMotion = useReducedMotion();
+
   return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-      {listings.map((listing, index) => (
-        <div key={listing._id} className="h-full">
-          <FeaturedListingCard listing={listing} index={index} />
-        </div>
+    <motion.div
+      variants={reduceMotion ? undefined : gridContainer}
+      initial={reduceMotion ? false : "hidden"}
+      whileInView="visible"
+      viewport={{ once: true, amount: 0.1 }}
+      className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+    >
+      {listings.map((listing) => (
+        <motion.div
+          key={listing._id}
+          variants={reduceMotion ? undefined : gridCard}
+          className="h-full"
+        >
+          <FeaturedListingCard listing={listing} />
+        </motion.div>
       ))}
-    </div>
+    </motion.div>
   );
 }
