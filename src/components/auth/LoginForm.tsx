@@ -37,12 +37,34 @@ function GoogleIcon() {
   );
 }
 
-export default function LoginForm() {
+interface LoginFormProps {
+  /** Set after registration redirects here: "user" or "seller". */
+  registered?: string;
+  email?: string;
+}
+
+export default function LoginForm({ registered, email }: LoginFormProps) {
   const router = useRouter();
   const [status, setStatus] = useState<{
     type: "success" | "error";
     text: string;
-  } | null>(null);
+  } | null>(() => {
+    if (registered === "seller") {
+      return {
+        type: "success",
+        text: "Seller account created. Your application is pending admin approval — sign in to track it.",
+      };
+    }
+
+    if (registered === "user") {
+      return {
+        type: "success",
+        text: "Account created successfully. Please sign in to continue.",
+      };
+    }
+
+    return null;
+  });
 
   const {
     register,
@@ -53,7 +75,7 @@ export default function LoginForm() {
     resolver: zodResolver(loginSchema),
     mode: "onSubmit",
     reValidateMode: "onChange",
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: email ?? "", password: "" },
   });
 
   const onSubmit = async (values: LoginValues) => {

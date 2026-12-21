@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -43,13 +44,16 @@ const roles = [
 ] as const;
 
 export default function RegisterForm() {
+  const router = useRouter();
   const [status, setStatus] = useState<{ type: "success" | "error"; text: string } | null>(
     null,
   );
   const [preview, setPreview] = useState<string | null>(null);
   const [imageName, setImageName] = useState<string | null>(null);
   const [fileInputKey, setFileInputKey] = useState(0);
-  const [uploadedUrls, setUploadedUrls] = useState<string[]>([]);
+  // The selected photo is uploaded only after the account exists, because the
+  // upload endpoint requires a signed-in session.
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
 
@@ -83,13 +87,11 @@ export default function RegisterForm() {
     };
   }, [preview]);
 
-  const handleImageChange = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (preview) URL.revokeObjectURL(preview);
     setImageError(null);
-    setUploadedUrls([]);
+    setPendingFile(null);
 
     if (!file) {
       setPreview(null);
@@ -115,51 +117,25 @@ export default function RegisterForm() {
 
     setPreview(URL.createObjectURL(file));
     setImageName(file.name);
-    setIsUploading(true);
-
-    try {
-      const urls = await uploadImage(file);
-      if (urls.length === 0) {
-        throw new Error("Upload succeeded but no image URL was returned.");
-      }
-      setUploadedUrls(urls);
-      toast.success("Image uploaded", {
-        description: "Your profile image is ready.",
-      });
-    } catch (error) {
-      setImageError(
-        error instanceof Error ? error.message : "Image upload failed. Please try again.",
-      );
-      setPreview(null);
-      setImageName(null);
-      setFileInputKey((k) => k + 1);
-    } finally {
-      setIsUploading(false);
-    }
+    setPendingFile(file);
   };
 
   const removeImage = () => {
     if (preview) URL.revokeObjectURL(preview);
     setPreview(null);
     setImageName(null);
-    setUploadedUrls([]);
+    setPendingFile(null);
     setImageError(null);
     setFileInputKey((k) => k + 1);
   };
 
   const onSubmit = async (values: RegisterValues) => {
-    if (isUploading) {
-      toast.info("Please wait for the image upload to finish.");
-      return;
-    }
-
     setStatus(null);
 
     const { error } = await authClient.signUp.email({
       email: values.email,
       password: values.password,
       name: values.fullName,
-      image: uploadedUrls[0] || undefined,
       role: values.role,
       ...(values.role === "seller"
         ? {
@@ -184,13 +160,80 @@ export default function RegisterForm() {
       return;
     }
 
+    // autoSignIn is disabled, so registration does not leave the user logged
+    // in. To attach the pending profile photo we temporarily sign in, upload
+    // and update the account, then always sign out again before redirecting
+    // to the login page. A failed photo upload never undoes the registration.
+    let imageWarning: string | null = null;
+
+    if (pendingFile) {
+      setIsUploading(true);
+
+      try {
+        const { error: signInError } = await authClient.signIn.email({
+          email: values.email,
+          password: values.password,
+        });
+
+        if (signInError) {
+          throw new Error(
+            signInError.message ||
+              "Could not sign in to upload the profile photo.",
+          );
+        }
+
+        try {
+          const urls = await uploadImage(pendingFile);
+
+          if (urls.length === 0) {
+            throw new Error("Upload succeeded but no image URL was returned.");
+          }
+
+          const { error: updateError } = await authClient.updateUser({
+            image: urls[0],
+          });
+
+          if (updateError) {
+            throw new Error(
+              updateError.message ||
+                "Could not attach the photo to your account.",
+            );
+          }
+
+          toast.success("Profile photo added", {
+            description: "Your photo is now visible on your account.",
+          });
+        } finally {
+          try {
+            await authClient.signOut();
+          } catch {
+            // Best-effort cleanup; the user is redirected to login regardless.
+          }
+        }
+      } catch (uploadError) {
+        imageWarning =
+          uploadError instanceof Error
+            ? uploadError.message
+            : "The profile photo could not be uploaded.";
+        toast.warning("Account created, but the photo was not uploaded", {
+          description: `${imageWarning} You can add it from Profile Settings.`,
+        });
+      } finally {
+        setIsUploading(false);
+      }
+    }
+
     const roleLabel = values.role === "seller" ? "Seller" : "Buyer";
+    const successText =
+      values.role === "seller"
+        ? `Seller account for ${values.email} created. Your application is pending admin approval.`
+        : `Account created for ${values.email}. You can log in now.`;
+
     setStatus({
       type: "success",
-      text:
-        values.role === "seller"
-          ? `Seller account for ${values.email} created. Your application is pending admin approval.`
-          : `Account created for ${values.email}. You can log in now.`,
+      text: imageWarning
+        ? `${successText} Your profile photo could not be uploaded — add it later from Profile Settings.`
+        : successText,
     });
     toast.success("Registration successful", {
       description:
@@ -200,6 +243,15 @@ export default function RegisterForm() {
     });
     reset();
     removeImage();
+
+    // Never leave the newly registered user signed in: send them to login.
+    const loginParams = new URLSearchParams({
+      registered: values.role === "seller" ? "seller" : "user",
+    });
+    const trimmedEmail = values.email.trim();
+    if (trimmedEmail) loginParams.set("email", trimmedEmail);
+    router.push(`/login?${loginParams.toString()}`);
+    router.refresh();
   };
 
   return (

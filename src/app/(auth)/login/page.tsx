@@ -8,13 +8,26 @@ export const metadata: Metadata = {
   description: "Sign in to your BecheDaw account to buy and sell pre-owned goods.",
 };
 
-export default function LoginPage() {
+interface LoginPageProps {
+  searchParams: Promise<{
+    registered?: string | string[];
+    email?: string | string[];
+  }>;
+}
+
+export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const query = await searchParams;
+  const registered =
+    typeof query.registered === "string" ? query.registered : undefined;
+  const email =
+    typeof query.email === "string" ? query.email.slice(0, 254) : undefined;
+
   return (
     <AuthShell
       title="Welcome back"
       subtitle="Login to manage your orders, wishlist, and listings."
     >
-      <LoginForm />
+      <LoginForm registered={registered} email={email} />
     </AuthShell>
   );
 }

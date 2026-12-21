@@ -1,20 +1,10 @@
-import { authClient } from "@/lib/auth-client";
 import { getTokenFromClient } from "@/lib/getToken/getTokenFromClient";
 import { getApiV1BaseUrl } from "@/lib/api-base";
 
 const API_BASE_URL = getApiV1BaseUrl();
 
-async function redirectToLogin(message: string): Promise<never> {
-  try {
-    await authClient.signOut();
-  } catch {
-    // Even if sign-out fails, send the user to login.
-  }
-  // Full reload clears client state after the session is signed out.
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.href = "/login";
-  throw new Error(message);
-}
+const SESSION_EXPIRED_MESSAGE =
+  "Your session has expired. Please sign in again.";
 
 /**
  * Uploads a single image file to the BecheDaw backend (Cloudinary) and
@@ -24,7 +14,9 @@ export async function uploadImage(file: File): Promise<string[]> {
   const token = await getTokenFromClient();
 
   if (!token) {
-    return redirectToLogin("Your session has expired. Please sign in again.");
+    // Never sign the user out from a upload helper: a transient token error
+    // must not destroy a valid session. The caller decides how to react.
+    throw new Error(SESSION_EXPIRED_MESSAGE);
   }
 
   const formData = new FormData();
@@ -42,7 +34,7 @@ export async function uploadImage(file: File): Promise<string[]> {
   }
 
   if (response.status === 401) {
-    return redirectToLogin("Your session has expired. Please sign in again.");
+    throw new Error(SESSION_EXPIRED_MESSAGE);
   }
 
   let body: unknown = null;

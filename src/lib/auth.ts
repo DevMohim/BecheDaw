@@ -62,6 +62,8 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
+    // Registration creates the account only; users must sign in explicitly.
+    autoSignIn: false,
   },
   socialProviders: {
     google: {
