@@ -5,7 +5,9 @@ export type ApiFetchAuth = "required" | "none";
 export type ApiAuthErrorCode = "UNAUTHORIZED" | "FORBIDDEN";
 
 const getBaseUrl = () =>
-  (process.env.BASE_API_URL ?? "").trim().replace(/\/+$/, "");
+  (process.env.BASE_API_URL ?? process.env.NEXT_PUBLIC_BASE_API_URL ?? "")
+    .trim()
+    .replace(/\/+$/, "");
 
 function jsonResponse(status: number, success: boolean, message: string) {
   return new Response(JSON.stringify({ success, message }), {

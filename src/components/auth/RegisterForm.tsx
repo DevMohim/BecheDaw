@@ -170,8 +170,15 @@ export default function RegisterForm() {
     });
 
     if (error) {
+      const err = error as { message?: string; status?: number };
       const message =
-        error.message || "Registration failed. Please check your details.";
+        err.message ||
+        (typeof err.status === "number" && err.status >= 500
+          ? `Registration failed because the server returned an error (${err.status}). Please try again later.`
+          : !err.status
+            ? "Could not reach the registration server. Please check your connection and try again."
+            : "Registration failed. Please check your details.");
+      console.error("Registration error:", error);
       setStatus({ type: "error", text: message });
       toast.error("Registration failed", { description: message });
       return;

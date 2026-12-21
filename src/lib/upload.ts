@@ -1,8 +1,8 @@
 import { authClient } from "@/lib/auth-client";
 import { getTokenFromClient } from "@/lib/getToken/getTokenFromClient";
+import { getApiV1BaseUrl } from "@/lib/api-base";
 
-const API_BASE_URL =
-  process.env.BASE_API_URL ?? "http://localhost:8000/api/v1";
+const API_BASE_URL = getApiV1BaseUrl();
 
 async function redirectToLogin(message: string): Promise<never> {
   try {

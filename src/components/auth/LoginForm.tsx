@@ -65,8 +65,15 @@ export default function LoginForm() {
     });
 
     if (error) {
+      const err = error as { message?: string; status?: number };
       const message =
-        error.message || "Invalid email or password. Please try again.";
+        err.message ||
+        (typeof err.status === "number" && err.status >= 500
+          ? `Login failed because the server returned an error (${err.status}). Please try again later.`
+          : !err.status
+            ? "Could not reach the login server. Please check your connection and try again."
+            : "Invalid email or password. Please try again.");
+      console.error("Login error:", error);
       setStatus({ type: "error", text: message });
       toast.error("Login failed", { description: message });
       return;
@@ -96,18 +103,18 @@ export default function LoginForm() {
   };
 
   const handleGoogle = async () => {
-    try {
-      const data = await authClient.signIn.social({
-        provider: "google",
-      });
+    const { error } = await authClient.signIn.social({
+      provider: "google",
+      callbackURL: "/",
+    });
 
-      if(!data) {
-        throw new Error('Failed to google sign in')
-      }
-      toast.info("Sign In successfull");
-    } catch (error) {
-      console.error(error)
-      throw new Error("Failed to google auth connection")
+    if (error) {
+      console.error("Google sign-in error:", error);
+      const message =
+        (error as { message?: string }).message ||
+        "Google sign-in failed. Please try again.";
+      setStatus({ type: "error", text: message });
+      toast.error("Google sign-in failed", { description: message });
     }
   };
 

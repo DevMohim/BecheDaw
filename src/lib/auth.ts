@@ -5,14 +5,57 @@ import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { z } from "zod";
 import { jwt } from "better-auth/plugins";
 
-const client = new MongoClient(
-  process.env.MONGODB_URI ?? "mongodb://localhost:27017/database",
-);
-const db = client.db(process.env.DB_NAME);
+const mongoUri = process.env.MONGODB_URI?.trim();
+if (!mongoUri) {
+  throw new Error(
+    "MONGODB_URI is not defined. Set it in the environment (see web/.env.example).",
+  );
+}
+
+const authSecret = process.env.BETTER_AUTH_SECRET?.trim();
+if (process.env.NODE_ENV === "production" && !authSecret) {
+  throw new Error(
+    "BETTER_AUTH_SECRET is not defined. Set it in the production environment.",
+  );
+}
+
+// Keep the database name consistent with the Express API (defaults to BecheDaw).
+const dbName = process.env.DB_NAME?.trim() || "BecheDaw";
+
+const client = new MongoClient(mongoUri);
+const db = client.db(dbName);
+
+// Better Auth validates the request Origin against baseURL / trustedOrigins.
+// Derive a sensible production URL from Vercel's system variables so preview
+// and production deployments work even if BETTER_AUTH_URL was left unset.
+const vercelOrigin = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : undefined;
+
+const authBaseURL =
+  process.env.BETTER_AUTH_URL?.trim() ||
+  vercelOrigin ||
+  (process.env.NODE_ENV === "production" ? undefined : "http://localhost:3000");
+
+const trustedOrigins = [
+  process.env.CLIENT_URL,
+  process.env.NEXT_PUBLIC_CLIENT_URL,
+  vercelOrigin,
+  process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+  process.env.VERCEL_BRANCH_URL
+    ? `https://${process.env.VERCEL_BRANCH_URL}`
+    : undefined,
+]
+  .flatMap((value) => (value ? value.split(",") : []))
+  .map((value) => value.trim())
+  .filter(Boolean);
 
 export const auth = betterAuth({
-  secret: process.env.BETTER_AUTH_SECRET,
-  baseURL: process.env.BETTER_AUTH_URL,
+  secret: authSecret,
+  baseURL: authBaseURL,
+  trustedOrigins: [...new Set(trustedOrigins)],
 
   database: mongodbAdapter(db, {
     client,

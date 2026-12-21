@@ -15,7 +15,9 @@ import {
   Send,
 } from "lucide-react";
 
-const API_BASE = process.env.BASE_API_URL ?? "http://localhost:5000";
+import { getApiProxyBaseUrl } from "@/lib/api-base";
+
+const API_BASE = getApiProxyBaseUrl();
 
 // Fill these in with your real details. Empty values are hidden on the page.
 const CONTACT_INFO = {

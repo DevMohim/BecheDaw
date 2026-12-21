@@ -80,8 +80,11 @@ any CVC and any postal code.
 Requirements: Node.js 20+, npm, and the API running locally (see `../Server`).
 
 ```bash
-npm install
-npm run dev      # http://localhost:3000
+# Terminal 1 — Express API (http://localhost:8000)
+cd Server && npm run dev
+
+# Terminal 2 — Next.js client (http://localhost:3000)
+cd web && npm run dev
 ```
 
 ### Environment variables (`web/.env`)
@@ -89,11 +92,14 @@ npm run dev      # http://localhost:3000
 | Variable | Description |
 | --- | --- |
 | `BETTER_AUTH_SECRET` | Must match the API's `BETTER_AUTH_SECRET` |
-| `BETTER_AUTH_URL` | Public URL of this client (e.g. `http://localhost:3000`) |
-| `BASE_API_URL` | Express API base URL (e.g. `http://localhost:8000`) |
-| `MONGODB_URI` | MongoDB connection string used by the BetterAuth adapter |
-| `DB_NAME` | MongoDB database name (e.g. `BecheDaw`) |
+| `BETTER_AUTH_URL` | Public URL of this client (e.g. `http://localhost:3000` or `https://bechedaw.vercel.app`) |
+| `BASE_API_URL` | Express API **origin only**, no `/api/v1` (e.g. `http://localhost:8000`). Read at runtime; browser requests go through the `/api/backend/*` proxy |
+| `NEXT_PUBLIC_BASE_API_URL` | Optional legacy fallback for `BASE_API_URL`; no longer required (browser code uses the same-origin proxy) |
+| `NEXT_PUBLIC_BETTER_AUTH_URL` | Optional; only set if auth is hosted on a different origin (defaults to current origin) |
+| `MONGODB_URI` | MongoDB connection string used by the BetterAuth adapter — **required** |
+| `DB_NAME` | MongoDB database name (defaults to `BecheDaw` if unset) |
 | `DB_PASSWORD` | Optional, if your URI reads the password from env |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_SECREC_KEY` | Google OAuth credentials (secret name matches existing code) |
 
 ### npm scripts
 
@@ -145,8 +151,17 @@ src/
 
 ## Deployment notes
 
-- Deploy on Vercel and set the environment variables above (`BASE_API_URL` must
-  point at the deployed API).
+- Deploy on Vercel and set `BASE_API_URL` to the deployed API **origin only**
+  (e.g. `https://bechedaw-api.onrender.com`, no `/api/v1`, use `https://`).
+  **Required in production** — there is no localhost fallback; if it is
+  missing, API routes return a clear "API is not configured" error. Browser
+  requests to chat/upload/contact go through the same-origin Next.js proxy
+  `/api/backend/*`, which forwards to `BASE_API_URL` using the runtime server
+  environment and retries once or twice on network errors / 502 / 503 / 504
+  (tolerates sleeping free-tier API instances).
+- `web/.env` is gitignored — variables must be added in the Vercel project
+  settings (Production and Preview). Missing `MONGODB_URI`/`BETTER_AUTH_SECRET`
+  makes `/api/auth/*` return 500 and login/signup fail.
 - On the API, set `CLIENT_URL` to this deployed origin (comma-separated list is
   supported) so CORS and Stripe redirects work.
 - Register the Stripe webhook `https://<api-domain>/api/payments/webhook` for the

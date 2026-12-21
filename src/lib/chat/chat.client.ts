@@ -1,3 +1,5 @@
+import { getApiV1BaseUrl } from "@/lib/api-base";
+
 export type ChatRole = "user" | "assistant";
 
 export interface ChatHistoryMessage {
@@ -30,9 +32,7 @@ export class ChatClientError extends Error {
   }
 }
 
-const API_BASE_URL = (
-  process.env.BASE_API_URL ?? "http://localhost:8000/api/v1"
-).replace(/\/+$/, "");
+const API_BASE_URL = getApiV1BaseUrl();
 
 const DEFAULT_ERROR_MESSAGE =
   "The assistant couldn't reply right now. Please try again in a moment.";
@@ -85,8 +85,16 @@ const getHttpErrorMessage = (status: number, body: unknown): string => {
     return "The assistant isn't available right now. Please try again later.";
   }
 
-  return DEFAULT_ERROR_MESSAGE;
+  return `The assistant couldn't reply right now (server returned ${status}). Please try again in a moment.`;
 };
+
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+const RETRY_DELAY_MS = 1200;
+
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 /**
  * Sends one chat turn to `POST /api/v1/chat` and consumes the Server-Sent
@@ -99,26 +107,51 @@ export async function streamChat(args: {
   signal?: AbortSignal;
   onEvent: (event: ChatStreamEvent) => void;
 }): Promise<void> {
-  let response: Response;
+  const url = `${API_BASE_URL}/chat`;
+  let response: Response | null = null;
 
-  try {
-    response = await fetch(`${API_BASE_URL}/chat`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/event-stream",
-      },
-      body: JSON.stringify({
-        message: args.message,
-        history: args.history,
-      }),
-      signal: args.signal,
-    });
-  } catch (error) {
-    if (isAbortError(error)) throw error;
-    throw new ChatClientError(
-      "Couldn't reach the assistant. Check your connection and try again.",
-    );
+  // Retry once on transient network errors or gateway errors (e.g. a sleeping
+  // free-tier API instance returning 502/503/504).
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+        },
+        body: JSON.stringify({
+          message: args.message,
+          history: args.history,
+        }),
+        signal: args.signal,
+      });
+    } catch (error) {
+      if (isAbortError(error)) throw error;
+      if (attempt === 0 && !args.signal?.aborted) {
+        await wait(RETRY_DELAY_MS);
+        continue;
+      }
+      console.error("Chat request failed:", url, error);
+      throw new ChatClientError(
+        "Couldn't reach the assistant. Check your connection and try again.",
+      );
+    }
+
+    if (
+      RETRYABLE_STATUSES.has(response.status) &&
+      attempt === 0 &&
+      !args.signal?.aborted
+    ) {
+      await wait(RETRY_DELAY_MS);
+      continue;
+    }
+
+    break;
+  }
+
+  if (!response) {
+    throw new ChatClientError(DEFAULT_ERROR_MESSAGE);
   }
 
   if (!response.ok) {
@@ -126,8 +159,12 @@ export async function streamChat(args: {
     try {
       body = await response.json();
     } catch {
-      // Non-JSON error body; fall back to a generic message.
+      // Non-JSON error body; fall back to a status-based message.
     }
+    console.error(
+      `Chat request failed: ${url} returned ${response.status}`,
+      body ?? "(non-JSON response)",
+    );
     throw new ChatClientError(getHttpErrorMessage(response.status, body));
   }
 
