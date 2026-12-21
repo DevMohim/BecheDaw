@@ -62,8 +62,10 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
-    // Registration creates the account only; users must sign in explicitly.
-    autoSignIn: false,
+    // Keep Better Auth's default auto sign-in during the sign-up request so
+    // duplicate emails are reported as errors instead of a synthetic success.
+    // The register form always signs the new user back out before redirecting
+    // them to the login page.
   },
   socialProviders: {
     google: {

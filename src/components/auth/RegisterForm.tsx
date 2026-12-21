@@ -154,33 +154,25 @@ export default function RegisterForm() {
           : !err.status
             ? "Could not reach the registration server. Please check your connection and try again."
             : "Registration failed. Please check your details.");
-      console.error("Registration error:", error);
+      console.error("Registration error:", {
+        status: err.status,
+        message: err.message,
+        error,
+      });
       setStatus({ type: "error", text: message });
       toast.error("Registration failed", { description: message });
       return;
     }
 
-    // autoSignIn is disabled, so registration does not leave the user logged
-    // in. To attach the pending profile photo we temporarily sign in, upload
-    // and update the account, then always sign out again before redirecting
-    // to the login page. A failed photo upload never undoes the registration.
+    // Sign-up briefly creates a session so the pending profile photo can be
+    // attached to the new account. The user is always signed out again before
+    // being redirected to the login page. A failed photo upload never undoes
+    // the registration.
     let imageWarning: string | null = null;
 
-    if (pendingFile) {
-      setIsUploading(true);
-
-      try {
-        const { error: signInError } = await authClient.signIn.email({
-          email: values.email,
-          password: values.password,
-        });
-
-        if (signInError) {
-          throw new Error(
-            signInError.message ||
-              "Could not sign in to upload the profile photo.",
-          );
-        }
+    try {
+      if (pendingFile) {
+        setIsUploading(true);
 
         try {
           const urls = await uploadImage(pendingFile);
@@ -203,23 +195,25 @@ export default function RegisterForm() {
           toast.success("Profile photo added", {
             description: "Your photo is now visible on your account.",
           });
+        } catch (uploadError) {
+          imageWarning =
+            uploadError instanceof Error
+              ? uploadError.message
+              : "The profile photo could not be uploaded.";
+          console.error("Registration photo upload failed:", uploadError);
+          toast.warning("Account created, but the photo was not uploaded", {
+            description: `${imageWarning} You can add it from Profile Settings.`,
+          });
         } finally {
-          try {
-            await authClient.signOut();
-          } catch {
-            // Best-effort cleanup; the user is redirected to login regardless.
-          }
+          setIsUploading(false);
         }
-      } catch (uploadError) {
-        imageWarning =
-          uploadError instanceof Error
-            ? uploadError.message
-            : "The profile photo could not be uploaded.";
-        toast.warning("Account created, but the photo was not uploaded", {
-          description: `${imageWarning} You can add it from Profile Settings.`,
-        });
-      } finally {
-        setIsUploading(false);
+      }
+    } finally {
+      // Never leave the newly registered user signed in.
+      try {
+        await authClient.signOut();
+      } catch (signOutError) {
+        console.error("Post-registration sign-out failed:", signOutError);
       }
     }
 

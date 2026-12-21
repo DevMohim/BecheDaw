@@ -36,11 +36,15 @@ const isProduction = process.env.NODE_ENV === "production";
  * Fetches the upstream with a connect timeout (cleared once headers arrive, so
  * long-lived SSE streams are never cut off).
  */
-async function fetchUpstream(url: URL, init: RequestInit): Promise<Response> {
+async function fetchUpstream(
+  url: URL,
+  init: RequestInit,
+  timeoutMs: number = CONNECT_TIMEOUT_MS,
+): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort(new Error("Upstream connect timeout."));
-  }, CONNECT_TIMEOUT_MS);
+  }, timeoutMs);
 
   try {
     return await fetch(url, { ...init, signal: controller.signal });
@@ -103,20 +107,30 @@ async function proxyRequest(
     method === "OPTIONS" ||
     method === "PUT" ||
     method === "DELETE";
-  const maxRetries = isIdempotentMethod ? RETRY_DELAYS_MS.length : 0;
+  // Image uploads are the one POST that is safe to retry: a sleeping API
+  // instance commonly drops the first upload while waking up, and the worst
+  // case of a retry is an unused duplicate Cloudinary asset. Three 15s
+  // attempts stay within serverless function limits (~49s total).
+  const isImageUpload = /\/api\/v1\/upload\/image\/?$/i.test(target.pathname);
+  const maxRetries =
+    isIdempotentMethod || isImageUpload ? RETRY_DELAYS_MS.length : 0;
 
   let lastError: unknown = null;
   let lastStatus: number | null = null;
 
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     try {
-      const upstream = await fetchUpstream(target, {
-        method,
-        headers,
-        body: bodyBuffer,
-        redirect: "manual",
-        cache: "no-store",
-      });
+      const upstream = await fetchUpstream(
+        target,
+        {
+          method,
+          headers,
+          body: bodyBuffer,
+          redirect: "manual",
+          cache: "no-store",
+        },
+        CONNECT_TIMEOUT_MS,
+      );
 
       if (
         RETRYABLE_STATUSES.has(upstream.status) &&
