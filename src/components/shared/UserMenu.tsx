@@ -28,7 +28,7 @@ import {
 export default function UserMenu({ user }: { user: SessionUser }) {
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
-  const links = getRoleLinks(user.role);
+  const links = getRoleLinks(user.role, user.sellerStatus);
 
   const handleLogout = async () => {
     if (loggingOut) return;

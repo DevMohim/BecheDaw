@@ -154,14 +154,6 @@ export default function LoginForm() {
           error={errors.password?.message}
           {...register("password")}
         />
-        <div className="flex justify-end">
-          <Link
-            href="/forgot-password"
-            className="rounded text-xs font-semibold text-[#16A34A] transition-colors hover:text-[#15803D] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/40"
-          >
-            Forgot password?
-          </Link>
-        </div>
       </div>
 
       <button

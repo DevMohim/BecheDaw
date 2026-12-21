@@ -33,6 +33,15 @@ export async function ProfilePage({
     businessDescription?: string | null;
   };
 
+  // The seller profile editor is only for approved sellers; everyone else
+  // (including pending/rejected sellers) uses their regular profile page.
+  if (
+    variant === "seller" &&
+    (sessionUser.role !== "seller" || sessionUser.sellerStatus !== "approved")
+  ) {
+    redirect("/dashboard");
+  }
+
   const rawCreatedAt = sessionUser.createdAt;
   const createdDate = rawCreatedAt ? new Date(rawCreatedAt) : null;
   const createdAt =

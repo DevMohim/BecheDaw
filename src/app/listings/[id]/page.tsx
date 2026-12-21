@@ -7,7 +7,6 @@ import {
   Clock,
   Eye,
   MapPin,
-  Share2,
   ShieldCheck,
   Star,
 } from "lucide-react";
@@ -18,6 +17,7 @@ import {
   type ListingStatus,
 } from "@/lib/apiActions/listing/listing.action";
 import BuyNowDialog from "@/components/listings/BuyNowDialog";
+import ShareButton from "@/components/listings/ShareButton";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -135,6 +135,10 @@ const ListingDetailsPage = async ({ params }: Props) => {
   const location = formatLocation(listing.location);
   const conditionText =
     CONDITION_LABEL[listing.condition as ListingCondition] ?? listing.condition;
+  // Only listings that are actually for sale can be bought; pending, rejected
+  // and sold listings must not show an active Buy Now action.
+  const isPurchasable =
+    listing.status === "approved" || listing.status === "active";
 
   const relatedPage = await getPublicListings({
     categoryId,
@@ -234,23 +238,29 @@ const ListingDetailsPage = async ({ params }: Props) => {
 
             {/* Actions */}
             <div className="flex flex-col gap-3 sm:flex-row">
-              <BuyNowDialog
-                listing={{
-                  id: listingId,
-                  title: listing.title,
-                  image: listing.images[0] ?? null,
-                  price: Number(listing.price),
-                  condition: listing.condition,
-                }}
-              />
+              {isPurchasable ? (
+                <BuyNowDialog
+                  listing={{
+                    id: listingId,
+                    title: listing.title,
+                    image: listing.images[0] ?? null,
+                    price: Number(listing.price),
+                    condition: listing.condition,
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex flex-1 cursor-not-allowed items-center justify-center rounded-xl bg-[#E2E8F0] px-4 py-3.5 text-sm font-semibold text-[#64748B]"
+                >
+                  {listing.status === "sold"
+                    ? "This item has been sold"
+                    : "This listing is not available for purchase"}
+                </button>
+              )}
 
-              <button
-                type="button"
-                aria-label="Share listing"
-                className="inline-flex items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-4 py-3.5 text-[#0F172A] transition hover:border-[#16A34A] hover:text-[#16A34A]"
-              >
-                <Share2 className="h-5 w-5" />
-              </button>
+              <ShareButton title={listing.title} />
             </div>
 
             {/* Seller trust card: seller data na thakle dekhabe na */}

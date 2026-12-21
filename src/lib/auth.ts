@@ -148,14 +148,10 @@ export const auth = betterAuth({
             });
           }
 
-          if (user?.role === "seller" && user?.sellerStatus !== "approved") {
-            throw new APIError("FORBIDDEN", {
-              message:
-                user.sellerStatus === "rejected"
-                  ? "Your seller application was rejected. Contact support for help."
-                  : "Your seller account is pending admin approval. You can log in once approved.",
-            });
-          }
+          // Sellers who are still pending (or were rejected) keep a normal
+          // buyer session so registration succeeds and they can track their
+          // application. Seller-only tools stay gated on `sellerStatus ===
+          // "approved"` on the server and in the dashboard.
         },
       },
     },

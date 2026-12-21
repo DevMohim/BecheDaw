@@ -171,7 +171,7 @@ export default function Navbar() {
   const [loggingOut, setLoggingOut] = useState(false);
   const { data: session, isPending } = useSession();
   const user = session?.user ?? null;
-  const roleLinks = user ? getRoleLinks(user.role) : [];
+  const roleLinks = user ? getRoleLinks(user.role, user.sellerStatus) : [];
 
   const handleLogout = async () => {
     if (loggingOut) return;

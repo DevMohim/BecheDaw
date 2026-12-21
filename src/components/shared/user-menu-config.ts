@@ -22,8 +22,16 @@ export function normalizeRole(role?: string | null): UserRole {
   return "user";
 }
 
-export function getRoleLinks(role?: string | null): RoleLink[] {
-  const normalized = normalizeRole(role);
+export function getRoleLinks(
+  role?: string | null,
+  sellerStatus?: string | null,
+): RoleLink[] {
+  let normalized = normalizeRole(role);
+  // Sellers only get seller dashboard links once an admin approved them;
+  // pending/rejected sellers keep the regular buyer links.
+  if (normalized === "seller" && sellerStatus !== "approved") {
+    normalized = "user";
+  }
   const links: RoleLink[] = [];
 
   if (normalized === "admin") {

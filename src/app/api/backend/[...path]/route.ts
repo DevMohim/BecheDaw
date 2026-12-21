@@ -95,10 +95,20 @@ async function proxyRequest(
   // Buffer the request body once so it can be replayed on retry.
   const bodyBuffer = hasBody ? await req.arrayBuffer() : undefined;
 
+  // Only retry idempotent methods. Replaying a POST/PATCH after an ambiguous
+  // network failure or upstream 5xx could create duplicate orders/payments.
+  const isIdempotentMethod =
+    method === "GET" ||
+    method === "HEAD" ||
+    method === "OPTIONS" ||
+    method === "PUT" ||
+    method === "DELETE";
+  const maxRetries = isIdempotentMethod ? RETRY_DELAYS_MS.length : 0;
+
   let lastError: unknown = null;
   let lastStatus: number | null = null;
 
-  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     try {
       const upstream = await fetchUpstream(target, {
         method,
@@ -110,7 +120,7 @@ async function proxyRequest(
 
       if (
         RETRYABLE_STATUSES.has(upstream.status) &&
-        attempt < RETRY_DELAYS_MS.length
+        attempt < maxRetries
       ) {
         lastStatus = upstream.status;
         // Drain/cancel the retryable error body before trying again.
@@ -132,7 +142,7 @@ async function proxyRequest(
       });
     } catch (error) {
       lastError = error;
-      if (attempt < RETRY_DELAYS_MS.length) {
+      if (attempt < maxRetries) {
         await sleep(RETRY_DELAYS_MS[attempt]);
       }
     }
