@@ -8,11 +8,11 @@ in the sibling [`Server`](../Server) repository.
 
 | Service | URL |
 | --- | --- |
-| Client | `https://<your-client-domain>` (local: <http://localhost:3000>) |
-| API | `https://<your-api-domain>` (local: <http://localhost:8000>) |
+| Client | https://beche-daw.vercel.app (local: <http://localhost:3000>) |
+| API | https://beche-daw-server.vercel.app (local: <http://localhost:8000>) |
 
-> Replace the placeholders above with your deployed Vercel and API domains
-> before submission.
+Repositories: [Client](https://github.com/DevMohim/BecheDaw) ·
+[Server](https://github.com/DevMohim/BecheDaw-Server)
 
 ## Purpose
 
@@ -28,6 +28,10 @@ order lifecycle, and reviews that are only unlocked after a delivered order.
 - Listing details: image gallery, seller trust info, wishlist toggle, Buy Now checkout, related listings.
 - Category browsing by slug, about/contact/FAQ/terms/privacy/safety pages.
 - Custom 404, 401 (unauthorized) and 403 (forbidden) pages with return-home CTAs.
+- **BecheDaw Assistant** — floating Gemini-powered shopping assistant on every page:
+  natural-language intent parsing, MongoDB-grounded listing cards (only safe
+  public fields, approved/active listings only), SSE streaming replies,
+  bilingual (English/Bangla) answers, and graceful offline/unconfigured states.
 
 **Buyer (role: `user`)**
 - Dashboard overview with aggregation-backed stats (orders, spend, wishlist, reviews).
@@ -65,15 +69,16 @@ apply the role changes noted below). Passwords meet the platform rules
 
 | Role | Email | Password | Provisioning |
 | --- | --- | --- | --- |
-| Admin | `admin@bechedaw.com` | `Admin@123` | Register, then set `role: "admin"` on the user document |
-| Approved seller | `seller@bechedaw.com` | `Seller@123` | Register with **Sell**, then set `sellerStatus: "approved"` |
-| Buyer | `buyer@bechedaw.com` | `Buyer@123` | Register with **Buy** (role stays `user`) |
+| Admin | `admin.tony@gmail.com` | `Admin@stark` | Seeded by `npm run seed:demo` (`role: "admin"`) |
+| Approved seller | `seller@bechedaw.com` | `Seller@123` | Seeded by `npm run seed:demo` (`role: "seller"`, `sellerStatus: "approved"`) |
+| Buyer | `buyer@bechedaw.com` | `Buyer@123` | Seeded by `npm run seed:demo` (`role: "user"`) |
+
+Run `npm run seed:demo` in `Server/` to create/refresh these accounts. The
+script is idempotent and resets the documented passwords and roles, so the
+credentials above always work.
 
 Stripe test checkout: use card `4242 4242 4242 4242`, any future expiry date,
 any CVC and any postal code.
-
-> A demo-data seed script (users, listings, orders, reviews) is on the roadmap.
-> Until it lands, these accounts must be created manually as described above.
 
 ## Local setup
 
@@ -81,10 +86,10 @@ Requirements: Node.js 20+, npm, and the API running locally (see `../Server`).
 
 ```bash
 # Terminal 1 — Express API (http://localhost:8000)
-cd Server && npm run dev
+cd Server && npm install && npm run seed:demo && npm run dev
 
 # Terminal 2 — Next.js client (http://localhost:3000)
-cd web && npm run dev
+cd web && npm install && npm run dev
 ```
 
 ### Environment variables (`web/.env`)
@@ -92,7 +97,7 @@ cd web && npm run dev
 | Variable | Description |
 | --- | --- |
 | `BETTER_AUTH_SECRET` | Must match the API's `BETTER_AUTH_SECRET` |
-| `BETTER_AUTH_URL` | Public URL of this client (e.g. `http://localhost:3000` or `https://bechedaw.vercel.app`) |
+| `BETTER_AUTH_URL` | Public URL of this client (e.g. `http://localhost:3000` or `https://beche-daw.vercel.app`) |
 | `BASE_API_URL` | Express API **origin only**, no `/api/v1` (e.g. `http://localhost:8000`). Read at runtime; browser requests go through the `/api/backend/*` proxy |
 | `NEXT_PUBLIC_BASE_API_URL` | Optional legacy fallback for `BASE_API_URL`; no longer required (browser code uses the same-origin proxy) |
 | `NEXT_PUBLIC_BETTER_AUTH_URL` | Optional; only set if auth is hosted on a different origin (defaults to current origin) |
@@ -152,7 +157,7 @@ src/
 ## Deployment notes
 
 - Deploy on Vercel and set `BASE_API_URL` to the deployed API **origin only**
-  (e.g. `https://bechedaw-api.onrender.com`, no `/api/v1`, use `https://`).
+  (`https://beche-daw-server.vercel.app`, no `/api/v1`, use `https://`).
   **Required in production** — there is no localhost fallback; if it is
   missing, API routes return a clear "API is not configured" error. Browser
   requests to chat/upload/contact go through the same-origin Next.js proxy
@@ -164,12 +169,15 @@ src/
   makes `/api/auth/*` return 500 and login/signup fail.
 - On the API, set `CLIENT_URL` to this deployed origin (comma-separated list is
   supported) so CORS and Stripe redirects work.
-- Register the Stripe webhook `https://<api-domain>/api/payments/webhook` for the
+- Register the Stripe webhook
+  `https://beche-daw-server.vercel.app/api/payments/webhook` for the
   `checkout.session.completed` event before testing live payments.
 - Keep `BETTER_AUTH_SECRET` identical on client and API.
+- Set `GEMINI_API_KEY` and `GEMINI_API_MODEL` on the API deployment; without
+  them the assistant replies "not configured" (503).
 
 ## Roadmap
 
-- BecheDaw AI shopping assistant (Gemini, grounded in live listings).
-- Demo seed script for users, listings, orders, and reviews.
+- Full sample marketplace seed (demo listings, orders, and reviews in addition
+  to the seeded demo accounts).
 - In-app notifications for listing approval and order updates.
