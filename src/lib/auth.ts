@@ -22,7 +22,28 @@ if (process.env.NODE_ENV === "production" && !authSecret) {
 // Keep the database name consistent with the Express API (defaults to BecheDaw).
 const dbName = process.env.DB_NAME?.trim() || "BecheDaw";
 
-const client = new MongoClient(mongoUri);
+// Next.js / Vercel serverless re-evaluates modules on cold starts and hot
+// reloads. Reuse one MongoClient per warm instance instead of opening a new
+// socket pool on every request (which exhausts Atlas's connection limit).
+const globalForMongo = globalThis as unknown as {
+  __bechedawMongoClient?: MongoClient;
+};
+
+const client =
+  globalForMongo.__bechedawMongoClient ??
+  new MongoClient(mongoUri, {
+    serverSelectionTimeoutMS: 10_000,
+    connectTimeoutMS: 10_000,
+    maxPoolSize: 5,
+    minPoolSize: 0,
+    maxIdleTimeMS: 30_000,
+    retryWrites: true,
+  });
+
+if (process.env.NODE_ENV !== "production") {
+  globalForMongo.__bechedawMongoClient = client;
+}
+
 const db = client.db(dbName);
 
 // Better Auth validates the request Origin against baseURL / trustedOrigins.

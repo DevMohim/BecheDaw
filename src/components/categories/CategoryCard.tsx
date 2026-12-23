@@ -3,27 +3,28 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ImageOff } from "lucide-react";
 
 import type { PublicCategory } from "@/lib/apiActions/category/category.action";
+import { getCategoryImage } from "@/lib/category-images";
 import { cn } from "@/lib/utils";
 
-const EXTENSIONS = ["jpg", "jpeg", "png", "webp", "avif"] as const;
-
 function CategoryImage({ slug, name }: { slug: string; name: string }) {
-  const [extIndex, setExtIndex] = useState(0);
+  // Track the slug that failed instead of a boolean so navigating between
+  // categories re-attempts the load without an effect.
+  const [failedSlug, setFailedSlug] = useState<string | null>(null);
+  const src = getCategoryImage(slug);
 
-  // সব extension ব্যর্থ হলে খালি placeholder দেখাবে
-  if (extIndex >= EXTENSIONS.length) {
+  if (!src || failedSlug === slug) {
     return (
       <div
         aria-hidden="true"
         className="flex h-full w-full items-center justify-center bg-[#F1F5F9]"
-      />
+      >
+        <ImageOff className="h-8 w-8 text-[#94A3B8]" />
+      </div>
     );
   }
-
-  const src = `/images/categories/${encodeURIComponent(slug)}.${EXTENSIONS[extIndex]}`;
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -32,7 +33,7 @@ function CategoryImage({ slug, name }: { slug: string; name: string }) {
       src={src}
       alt={`${name} category`}
       loading="lazy"
-      onError={() => setExtIndex((i) => i + 1)}
+      onError={() => setFailedSlug(slug)}
       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
     />
   );

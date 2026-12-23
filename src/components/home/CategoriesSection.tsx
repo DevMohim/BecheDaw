@@ -13,98 +13,53 @@ import {
   Computer
 } from "lucide-react";
 
+import { getCategoryImage } from "@/lib/category-images";
+
 type Category = {
   slug: string;
   name: string;
   description: string;
-  image: string;
   icon: LucideIcon;
 };
 
-// পরে backend থেকে data আসলে এই array-র জায়গায় API response বসবে
+// Static featured strip for the home page. Image paths are resolved from the
+// shared slug → file map so the tiles can never drift from the files in
+// `public/images/categories/`.
 const categories: Category[] = [
-//   {
-//     slug: "baby-kids",
-//     name: "Baby & Kids",
-//     description: "Baby shirt , pant, sports accesories",
-//     image: "/images/categories/baby.png",
-//     icon: Baby,
-//   },
   {
     slug: "mobile-phones",
     name: "Mobile Phones",
     description: "All kind of mobile phone and accesories",
-    image: "/images/categories/mobile.jpg",
     icon: Smartphone,
   },
-//   {
-//     slug: "beauty-health",
-//     name: "Beauty & Health",
-//     description: "Beauty and Health gain accesories",
-//     image: "/images/categories/beauty.jpg",
-//     icon: Package,
-//   },
   {
     slug: "computers-accessories",
     name: "Computer & Accessories",
     description: "Computer, laptops & gadgets",
-    image: "/images/categories/computer.jpg",
     icon: Computer,
   },
   {
     slug: "electronics",
     name: "Electronics",
     description: "Phones, laptops, cameras, audio and other gadgets",
-    image: "/images/categories/electronics.jpg",
     icon: Smartphone,
   },
   {
     slug: "furniture",
     name: "Furniture",
     description: "Sofas, tables & décor",
-    image: "/images/categories/furniture.jpg",
     icon: Sofa,
   },
-//   {
-//     slug: "books-education",
-//     name: "Books & Education",
-//     description: "Textbooks & novels",
-//     image: "/images/categories/books.jpg",
-//     icon: BookOpen,
-//   },
-//   {
-//     slug: "fashion-clothing",
-//     name: "Fashion",
-//     description: "Clothing & accessories",
-//     image: "/images/categories/fashion.jpg",
-//     icon: Shirt,
-//   },
   {
     slug: "home-living",
     name: "Home & Living",
     description: "Bed, sofa , others",
-    image: "/images/categories/home.jpg",
     icon: Home,
   },
-//   {
-//     slug: "kitchen",
-//     name: "Kitchen",
-//     description: "Appliances & cookware",
-//     image: "/images/categories/kitchen.jpg",
-//     icon: Utensils,
-//   },
-//   {
-//     slug: "sports-fitness",
-//     name: "Sports",
-//     description: "fitness gear",
-//     image: "/images/categories/fitness.jpg",
-//     icon: Dumbbell,
-//   },
   {
     slug: "vehicles",
     name: "Vehicles",
     description: "Bikes, Car and Cycle gear",
-    image: "/images/categories/sports.jpg",
     icon: Bike,
   },
 ];
@@ -159,7 +114,9 @@ export default function CategorySection() {
           viewport={{ once: true, amount: 0.2 }}
           className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-5 lg:grid lg:grid-cols-6 lg:overflow-visible"
         >
-          {categories.map(({ slug, name, description, image, icon: Icon }) => (
+          {categories.map(({ slug, name, description, icon: Icon }) => {
+            const image = getCategoryImage(slug);
+            return (
             <motion.div
               key={slug}
               variants={item}
@@ -171,13 +128,22 @@ export default function CategorySection() {
               >
                 {/* Square image container */}
                 <div className="relative aspect-square w-full overflow-hidden bg-[#E2E8F0]">
-                  <Image
-                    src={image}
-                    alt={`${name} category`}
-                    fill
-                    sizes="(max-width: 640px) 160px, (max-width: 1024px) 180px, 16vw"
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
+                  {image ? (
+                    <Image
+                      src={image}
+                      alt={`${name} category`}
+                      fill
+                      sizes="(max-width: 640px) 160px, (max-width: 1024px) 180px, 16vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="flex h-full w-full items-center justify-center bg-[#E2E8F0]"
+                    >
+                      <Icon className="h-8 w-8 text-[#94A3B8]" />
+                    </div>
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
                   <div className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white shadow-sm">
                     <Icon className="h-4 w-4 text-[#16A34A]" />
@@ -200,7 +166,8 @@ export default function CategorySection() {
                 </div>
               </Link>
             </motion.div>
-          ))}
+            );
+          })}
         </motion.div>
       </div>
     </section>

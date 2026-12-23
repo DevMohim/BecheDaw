@@ -12,6 +12,7 @@ interface LoginPageProps {
   searchParams: Promise<{
     registered?: string | string[];
     email?: string | string[];
+    error?: string | string[];
   }>;
 }
 
@@ -21,13 +22,19 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     typeof query.registered === "string" ? query.registered : undefined;
   const email =
     typeof query.email === "string" ? query.email.slice(0, 254) : undefined;
+  const oauthError =
+    typeof query.error === "string" ? query.error.slice(0, 100) : undefined;
 
   return (
     <AuthShell
       title="Welcome back"
       subtitle="Login to manage your orders, wishlist, and listings."
     >
-      <LoginForm registered={registered} email={email} />
+      <LoginForm
+        registered={registered}
+        email={email}
+        oauthError={oauthError}
+      />
     </AuthShell>
   );
 }

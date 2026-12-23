@@ -9,7 +9,7 @@ import { Loader2, LogIn } from "lucide-react";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
-import { authClient } from "@/lib/auth-client";
+import { authClient, signIn } from "@/lib/auth-client";
 import { loginSchema, type LoginValues } from "@/lib/validations/auth";
 import PasswordField from "./PasswordField";
 import { TextField } from "@/components/ui/text-field";
@@ -37,18 +37,50 @@ function GoogleIcon() {
   );
 }
 
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  unable_to_link_account:
+    "We couldn't link that Google account. Please try again or sign in with email and password.",
+  account_not_linked:
+    "This email is already registered. Sign in with your password first, then connect Google from your profile.",
+  account_already_linked_to_different_user:
+    "That Google account is already linked to a different BecheDaw account.",
+  email_not_found:
+    "Your Google account did not share an email address. Please use another sign-in method.",
+  email_not_verified:
+    "Your Google email address is not verified.",
+  access_denied:
+    "Google sign-in was cancelled. Please try again.",
+};
+
+function oauthErrorMessage(code: string) {
+  return (
+    OAUTH_ERROR_MESSAGES[code] ??
+    "Google sign-in failed. Please try again."
+  );
+}
+
 interface LoginFormProps {
   /** Set after registration redirects here: "user" or "seller". */
   registered?: string;
   email?: string;
+  /** Error code appended by Better Auth when an OAuth callback fails. */
+  oauthError?: string;
 }
 
-export default function LoginForm({ registered, email }: LoginFormProps) {
+export default function LoginForm({
+  registered,
+  email,
+  oauthError,
+}: LoginFormProps) {
   const router = useRouter();
   const [status, setStatus] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(() => {
+    if (oauthError) {
+      return { type: "error", text: oauthErrorMessage(oauthError) };
+    }
+
     if (registered === "seller") {
       return {
         type: "success",
@@ -125,9 +157,12 @@ export default function LoginForm({ registered, email }: LoginFormProps) {
   };
 
   const handleGoogle = async () => {
-    const { error } = await authClient.signIn.social({
+    const { error } = await signIn.social({
       provider: "google",
       callbackURL: "/",
+      // Keep OAuth callback failures (e.g. unable_to_link_account) on the
+      // login form instead of sending users to Better Auth's generic /error page.
+      errorCallbackURL: "/login",
     });
 
     if (error) {
